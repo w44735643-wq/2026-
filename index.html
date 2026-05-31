@@ -1,0 +1,2650 @@
+<script>
+    // 提前宣告錯誤處理函式，防止 DOM 載入時發生 Race Condition 錯誤
+    function handleBannerError() {
+        const img = document.getElementById('main-banner-img');
+        const fallback = document.getElementById('svg-banner-fallback');
+        if (img) img.classList.add('hidden');
+        if (fallback) fallback.classList.remove('hidden');
+    }
+</script>
+
+<!-- STREAMING_CHUNK: Styling the layout and 3D dice scene... -->
+<style>
+    body {
+        font-family: 'Inter', 'Noto Sans TC', sans-serif;
+        background: linear-gradient(135deg, #e0f2fe 0%, #ccfbf1 50%, #fef9c3 100%);
+        background-attachment: fixed;
+    }
+
+    .text-shadow-contrast {
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    /* 滾動條美化 */
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+        background: rgba(13, 148, 136, 0.1);
+        border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: rgba(13, 148, 136, 0.4);
+        border-radius: 10px;
+        border: 2px solid transparent;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: rgba(13, 148, 136, 0.7);
+    }
+
+    /* 3D 骰子空間 */
+    .dice-scene {
+        width: 130px;
+        height: 130px;
+        perspective: 600px;
+        margin: 10px auto;
+        cursor: pointer;
+    }
+    .cube {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        transform-style: preserve-3d;
+        transition: transform 1.8s cubic-bezier(0.2, 0.85, 0.25, 1);
+    }
+    
+    .cube-face {
+        position: absolute;
+        width: 130px;
+        height: 130px;
+        background: radial-gradient(circle, #ffffff 75%, #f0fdfa 100%);
+        border-radius: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: inset 0 0 12px rgba(13, 148, 136, 0.15), 0 8px 20px rgba(0, 0, 0, 0.15);
+    }
+    
+    .face-1 { transform: rotateY(0deg) translateZ(65px); }
+    .face-6 { transform: rotateY(180deg) translateZ(65px); }
+    .face-2 { transform: rotateY(90deg) translateZ(65px); }
+    .face-5 { transform: rotateY(-90deg) translateZ(65px); }
+    .face-3 { transform: rotateX(90deg) translateZ(65px); }
+    .face-4 { transform: rotateX(-90deg) translateZ(65px); }
+
+    .pip-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        width: 90px;
+        height: 90px;
+        padding: 4px;
+    }
+    .dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background-color: #0f172a; 
+        justify-self: center;
+        align-self: center;
+        box-shadow: inset 1px 1px 2px rgba(0,0,0,0.5);
+    }
+    .dot-red {
+        width: 34px;
+        height: 34px;
+        background-color: #f97316; /* 史懷哲專屬溫暖橘點 */
+        grid-column: 2;
+        grid-row: 2;
+    }
+    .dot-four {
+        background-color: #f97316; /* 四點也用橘點搭配整體視覺 */
+    }
+
+    @keyframes hop {
+        0%, 100% { transform: translateY(0) scale(1); }
+        50% { transform: translateY(-30px) scale(1.3); }
+    }
+    .token-hop {
+        animation: hop 0.4s ease-out;
+    }
+</style>
+
+<!-- STREAMING_CHUNK: Designing the Header banner... -->
+<header class="w-full max-w-[98%] bg-white/95 backdrop-blur-md px-6 py-3 rounded-3xl shadow-xl mb-3 border border-teal-100 flex flex-col lg:flex-row justify-between items-center gap-4">
+    <!-- 左側：史懷哲營隊原圖 Logo + 永安機率之旅標題 -->
+    <div class="flex items-center gap-4 flex-wrap justify-center lg:justify-start">
+        <div class="h-16 flex items-center justify-center">
+            <!-- 直接讀取並固定合適大小的史懷哲官方 Logo 圖片 -->
+            <img id="main-banner-img" src="[https://i.ibb.co/39XP0x5T/3-page-0001.jpg](https://i.ibb.co/39XP0x5T/3-page-0001.jpg)" alt="史懷哲成長營" class="h-14 w-auto object-contain rounded-xl" onerror="handleBannerError()">
+            
+            <!-- 備用手繪向量 SVG (在網絡載入失敗或斷網時自動替代，維持極高穩定性) -->
+            <div id="svg-banner-fallback" class="hidden h-14 w-[180px]">
+                <svg viewBox="0 0 1000 250" class="w-full h-full" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
+                    <g transform="translate(10, 10)">
+                        <polygon points="120,40 135,70 165,75 140,95 150,125 120,105 90,125 100,95 75,75 105,70" fill="url(#sun-grad)" />
+                        <path d="M 30,140 Q 120,50 210,140" fill="none" stroke="#1e3a8a" stroke-width="12" stroke-linecap="round" opacity="0.45" />
+                        <path d="M 30,140 Q 120,50 210,140" fill="none" stroke="#0284c7" stroke-width="8" stroke-linecap="round" opacity="0.75" />
+                        <path d="M 30,140 Q 120,50 210,140" fill="none" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round" />
+                    </g>
+                    <defs>
+                        <linearGradient id="sun-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#f97316" />
+                            <stop offset="100%" stop-color="#facc15" />
+                        </linearGradient>
+                    </defs>
+                    <g transform="translate(260, 20)">
+                        <text x="0" y="80" font-family="'Inter', system-ui" font-size="64" font-weight="900" fill="#f59e0b">2026</text>
+                        <text x="0" y="180" font-family="'Noto Sans TC', sans-serif" font-size="90" font-weight="900" fill="#0d9488">史懷哲</text>
+                    </g>
+                </svg>
+            </div>
+        </div>
+        
+        <div class="h-8 w-[2px] bg-slate-200 hidden sm:block"></div>
+        
+        <div class="text-center sm:text-left">
+            <h1 class="text-2xl font-black text-slate-800 tracking-wide">永安機率之旅 🏫</h1>
+            <p class="text-xs text-slate-500 font-bold">素養導向數學互動教具 • 史懷哲成長營</p>
+        </div>
+    </div>
+    
+    <!-- 右側：功能按鈕 -->
+    <div class="flex space-x-2 flex-wrap justify-center gap-2">
+        <button onclick="openModal('howToPlay')" class="px-4 py-2 text-xs md:text-sm font-black text-teal-800 bg-teal-50 hover:bg-teal-100 transition rounded-xl shadow-sm border border-teal-200">
+            <i class="fa-solid fa-circle-question mr-1 text-teal-600"></i> 永安玩法指南
+        </button>
+        <button onclick="openModal('edit-quiz')" class="px-4 py-2 text-xs md:text-sm font-black text-amber-800 bg-amber-50 hover:bg-amber-100 transition rounded-xl shadow-sm border border-amber-200">
+            <i class="fa-solid fa-file-import mr-1 text-amber-600"></i> 題庫與卡牌自訂
+        </button>
+        <label class="px-4 py-2 text-xs md:text-sm font-black text-blue-800 bg-blue-50 hover:bg-blue-100 transition rounded-xl shadow-sm border border-blue-200 cursor-pointer flex items-center justify-center">
+            <i class="fa-solid fa-image mr-1.5 text-blue-600"></i>
+            <span>載入自訂 Logo</span>
+            <input type="file" id="banner-uploader" accept="image/*" class="hidden" onchange="uploadLocalBanner(event)">
+        </label>
+    </div>
+</header>
+
+<main class="w-full max-w-[98%] flex-grow flex flex-col items-center justify-center">
+    
+    <!-- STREAMING_CHUNK: Building the main setup screen and Excel action center... -->
+    <!-- 永安之旅設定畫面 -->
+    <div id="setup-screen" class="w-full max-w-2xl bg-white/95 backdrop-blur-md p-6 md:p-8 rounded-3xl shadow-2xl border border-teal-100 transition-all duration-300">
+        <div class="text-center mb-6">
+            <span class="text-xs font-black text-teal-700 bg-teal-100 px-4 py-1.5 rounded-full uppercase tracking-widest">素養導向數學互動教具</span>
+            <h2 class="text-3xl font-black text-slate-800 mt-3 mb-2">永安機率之旅 🏫</h2>
+            <p class="text-slate-600 text-sm">歡迎加入史懷哲營隊！本遊戲為 30 格起終點機率探索路線。算對機率享認購，算錯將面臨課堂罰款！</p>
+        </div>
+
+        <!-- EXCEL 快速自訂專用區塊 (置於主頁顯眼位置，超好找！) -->
+        <div class="mb-6 bg-gradient-to-br from-emerald-50 via-teal-50/30 to-slate-50 p-5 rounded-2xl border-2 border-emerald-200 shadow-sm">
+            <h3 class="text-sm md:text-base font-black text-emerald-900 mb-2 flex items-center">
+                <i class="fa-solid fa-file-excel text-emerald-600 text-lg mr-2 animate-bounce"></i>
+                <span>📊 課堂 Excel 題庫與地圖快速客製自訂</span>
+            </h3>
+            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                老師可以直接下載專屬 Excel 範本，編輯完題目、卡牌、以及 30 格景點設定後，一鍵上傳即可立即套用！
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="downloadExcelTemplate()" class="px-4 py-3 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 font-extrabold text-xs md:text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-cloud-arrow-down text-emerald-600"></i>
+                    <span>1. 下載 Excel 試算表範本</span>
+                </button>
+                <label class="px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs md:text-sm rounded-xl shadow-md transition cursor-pointer flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>2. 上傳自訂 Excel 檔案</span>
+                    <input type="file" id="excel-uploader-main" accept=".xlsx, .xls" class="hidden" onchange="handleExcelUpload(event)">
+                </label>
+            </div>
+        </div>
+
+        <!-- 設定參數 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 text-sm">
+            <div>
+                <label class="block font-black text-slate-700 mb-1.5">
+                    <i class="fa-solid fa-users text-teal-500 mr-1"></i> 參賽組別數量
+                </label>
+                <select id="player-count" class="w-full px-4 py-2.5 rounded-xl border border-teal-200 bg-teal-50/50 font-black text-base focus:ring-2 focus:ring-teal-500 transition">
+                    <option value="2">2 組對抗</option>
+                    <option value="3">3 組對抗</option>
+                    <option value="4" selected>4 組同樂</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-black text-slate-700 mb-1.5">
+                    <i class="fa-solid fa-money-check-dollar text-orange-500 mr-1"></i> 一鍵同步各組初始資金
+                </label>
+                <div class="flex space-x-2">
+                    <select id="initial-money-select" class="w-full px-4 py-2.5 rounded-xl border border-teal-200 bg-teal-50/50 font-black text-base focus:ring-2 focus:ring-teal-500 transition">
+                        <option value="12000" selected>$12,000 (推薦)</option>
+                        <option value="18000">$18,000 (輕鬆)</option>
+                        <option value="8000">$8,000 (考驗)</option>
+                        <option value="custom">自訂金額</option>
+                    </select>
+                    <input type="number" id="initial-money-custom" class="w-28 px-3 py-2.5 rounded-xl border border-teal-200 bg-teal-50/50 font-black text-base hidden focus:ring-2 focus:ring-teal-500" value="12000">
+                </div>
+            </div>
+        </div>
+
+        <!-- 玩家組別客製化面板 -->
+        <div class="mb-6">
+            <h3 class="text-sm font-black text-slate-700 mb-3 flex items-center">
+                <i class="fa-solid fa-users-gear text-teal-600 mr-1.5"></i> 自訂各組隊名、交通載具與初始資金
+            </h3>
+            <div id="player-details" class="space-y-3 max-h-[250px] overflow-y-auto pr-1">
+                <!-- JS 動態生成玩家卡片 -->
+            </div>
+        </div>
+
+        <button id="start-game-btn" class="w-full py-4 bg-gradient-to-r from-teal-500 via-emerald-600 to-orange-500 text-white font-extrabold text-lg rounded-2xl shadow-xl hover:shadow-2xl transition transform active:scale-[0.98]">
+            <i class="fa-solid fa-ship mr-1.5"></i> 開啟永安珍珠海岸巡遊！
+        </button>
+    </div>
+
+    <!-- STREAMING_CHUNK: Drawing the game board grid and central control panel... -->
+    <div id="game-interface" class="w-full hidden flex flex-col justify-between transition-all duration-300">
+        <!-- 30格 10x7 大尺寸地圖網格 (包含正中心寬敞控制台) -->
+        <div class="relative w-full overflow-x-auto bg-white/95 p-4 rounded-3xl shadow-xl border border-slate-100">
+            <div id="board-grid" class="grid grid-cols-10 grid-rows-7 gap-1.5 bg-gradient-to-br from-sky-100 via-teal-50/50 to-orange-50/50 rounded-2xl p-2.5 min-w-[1050px] aspect-[10/7] border">
+                
+                <!-- 正中央控制台：佔用 Row 2 到 6，Col 2 到 9 的空間 -->
+                <div class="grid-center-bay flex flex-col justify-between items-center p-4 bg-white/90 backdrop-blur-md rounded-2xl border-2 border-dashed border-teal-200 shadow-inner text-center overflow-hidden" style="grid-row: 2 / 7; grid-column: 2 / 10;">
+                    <!-- 標題與目前回合 -->
+                    <div class="mt-1">
+                        <span class="text-xs font-black text-teal-700 bg-teal-100 px-3 py-1 rounded-full tracking-widest font-bold">史懷哲機率探險</span>
+                        <h2 class="text-2xl md:text-3xl font-black text-slate-800 mt-1">永安機率大富翁</h2>
+                        <p id="current-turn-display" class="text-xs md:text-sm text-slate-500 font-bold mt-1">載入中...</p>
+                    </div>
+
+                    <!-- 中央主控制區：大骰子 + 回合資訊 -->
+                    <div class="w-full flex flex-row items-center justify-center space-x-12 my-2">
+                        <!-- 3D 立體骰子 (點擊即投骰) -->
+                        <div class="dice-scene" id="dice-scene-trigger" title="點擊骰子即可投擲！">
+                            <div id="cube" class="cube">
+                                <!-- 1 -->
+                                <div class="cube-face face-1"><div class="pip-grid"><div class="dot dot-red"></div></div></div>
+                                <!-- 6 -->
+                                <div class="cube-face face-6">
+                                    <div class="pip-grid">
+                                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                                    </div>
+                                </div>
+                                <!-- 2 -->
+                                <div class="cube-face face-2">
+                                    <div class="pip-grid">
+                                        <div class="dot" style="grid-column:1; grid-row:1;"></div>
+                                        <div class="dot" style="grid-column:3; grid-row:3;"></div>
+                                    </div>
+                                </div>
+                                <!-- 5 -->
+                                <div class="cube-face face-5">
+                                    <div class="pip-grid">
+                                        <div class="dot" style="grid-column:1; grid-row:1;"></div>
+                                        <div class="dot" style="grid-column:3; grid-row:1;"></div>
+                                        <div class="dot" style="grid-column:2; grid-row:2;"></div>
+                                        <div class="dot" style="grid-column:1; grid-row:3;"></div>
+                                        <div class="dot" style="grid-column:3; grid-row:3;"></div>
+                                    </div>
+                                </div>
+                                <!-- 3 -->
+                                <div class="cube-face face-3">
+                                    <div class="pip-grid">
+                                        <div class="dot" style="grid-column:1; grid-row:1;"></div>
+                                        <div class="dot" style="grid-column:2; grid-row:2;"></div>
+                                        <div class="dot" style="grid-column:3; grid-row:3;"></div>
+                                    </div>
+                                </div>
+                                <!-- 4 -->
+                                <div class="cube-face face-4">
+                                    <div class="pip-grid">
+                                        <div class="dot dot-four" style="grid-column:1; grid-row:1;"></div>
+                                        <div class="dot dot-four" style="grid-column:3; grid-row:1;"></div>
+                                        <div class="dot dot-four" style="grid-column:1; grid-row:3;"></div>
+                                        <div class="dot dot-four" style="grid-column:3; grid-row:3;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 提示文字與操控按鈕 -->
+                        <div class="flex flex-col space-y-3 text-left">
+                            <div class="text-sm font-black text-slate-600">
+                                當前控局者：<span id="active-player-lbl" class="text-teal-600 text-lg md:text-xl font-black">準備中</span>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button id="roll-dice-btn" class="px-5 py-3 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white font-extrabold text-sm rounded-xl shadow-md transition transform active:scale-95 flex items-center space-x-1">
+                                    <i class="fa-solid fa-dice text-base"></i>
+                                    <span>點擊擲骰</span>
+                                </button>
+                                <button id="end-turn-btn" disabled class="px-5 py-3 bg-slate-200 text-slate-400 font-extrabold text-sm rounded-xl transition flex items-center space-x-1 cursor-not-allowed">
+                                    <span>下一組回合</span>
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 底部全幅彈出整合按鈕 -->
+                    <div class="w-full grid grid-cols-2 gap-4 mt-2">
+                        <button onclick="openModal('players')" class="py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-700 font-extrabold text-sm rounded-xl shadow transition flex items-center justify-center space-x-2 border border-teal-200">
+                            <i class="fa-solid fa-wallet text-teal-600"></i>
+                            <span>查看各組財富與領地</span>
+                        </button>
+                        <button onclick="openModal('logs')" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm rounded-xl shadow transition flex items-center justify-center space-x-2 border border-slate-300">
+                            <i class="fa-solid fa-clock-rotate-left text-slate-500"></i>
+                            <span>查看遊戲即時日誌</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- STREAMING_CHUNK: Designing Dialog Modals (Players, Logs, Scenic Quiz)... -->
+<!-- 各組資產彈出窗 -->
+<div id="players-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-6 max-w-2xl w-full mx-4 shadow-2xl border border-teal-100 max-h-[85vh] flex flex-col transform scale-95 transition-all duration-200">
+        <div class="flex justify-between items-center border-b border-slate-150 pb-4 mb-4">
+            <h3 class="text-2xl font-black text-slate-800 flex items-center">
+                <i class="fa-solid fa-wallet text-teal-500 mr-2.5"></i> 各組財富與領地
+            </h3>
+            <button onclick="closeModal('players')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-2xl"></i></button>
+        </div>
+        <div id="players-list-container" class="space-y-3 overflow-y-auto flex-grow max-h-[60vh] pr-1">
+            <!-- 動態玩家預算條 -->
+        </div>
+        <button onclick="closeModal('players')" class="w-full mt-4 py-3.5 bg-teal-600 hover:bg-teal-700 text-white font-black text-base rounded-xl transition">關閉視窗</button>
+    </div>
+</div>
+
+<!-- 執行日誌彈出窗 -->
+<div id="logs-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-6 max-w-3xl w-full mx-4 shadow-2xl border border-teal-100 max-h-[85vh] flex flex-col transform scale-95 transition-all duration-200">
+        <div class="flex justify-between items-center border-b border-slate-150 pb-4 mb-4">
+            <h3 class="text-2xl font-black text-slate-800 flex items-center">
+                <i class="fa-solid fa-clock-rotate-left text-teal-500 mr-2.5"></i> 機率大富翁執行日誌
+            </h3>
+            <div class="flex items-center space-x-3">
+                <button onclick="clearLogs()" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-slate-600 transition">清空日誌</button>
+                <button onclick="closeModal('logs')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-2xl"></i></button>
+            </div>
+        </div>
+        <div id="game-logs" class="flex-grow overflow-y-auto font-mono text-sm space-y-1.5 pr-1 bg-slate-900 text-slate-300 p-5 rounded-2xl min-h-[45vh] max-h-[55vh]">
+            <div class="text-teal-400">[系統] 30 格環繞地圖載入完成，請點擊擲骰！</div>
+        </div>
+        <button onclick="closeModal('logs')" class="w-full mt-4 py-3.5 bg-teal-600 hover:bg-teal-700 text-white font-black text-base rounded-xl transition">關閉日誌</button>
+    </div>
+</div>
+
+<!-- 景點與答題購地彈出窗 -->
+<div id="scenic-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl max-w-3xl w-full mx-4 shadow-2xl border border-teal-100 overflow-hidden transform scale-95 transition-all duration-200 max-h-[92vh] flex flex-col">
+        <!-- 景點動態標題 -->
+        <div id="scenic-header-bg" class="p-6 text-white text-center relative bg-gradient-to-r from-teal-500 via-emerald-600 to-orange-500">
+            <div class="absolute top-4 left-5 bg-white/20 px-4 py-1 rounded-full text-sm font-black tracking-widest" id="scenic-tile-index">1 號景點</div>
+            <h3 id="scenic-title" class="text-3xl font-black mt-2">永安起點</h3>
+            <p id="scenic-tagline" class="text-xs sm:text-sm text-teal-100 mt-1">桃園市新屋客莊真實景緻</p>
+        </div>
+
+        <div class="p-6 overflow-y-auto flex-grow space-y-5">
+            <!-- 景點介紹與真實圖片 -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-5 bg-slate-50 p-4 rounded-2xl border border-slate-200 items-center text-sm md:text-base">
+                <div class="md:col-span-5 flex justify-center">
+                    <img id="scenic-real-image" src="" alt="景點圖片" class="w-full h-44 object-cover rounded-xl shadow-md border border-slate-200" onerror="this.src='[https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast](https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast)'">
+                </div>
+                <div class="md:col-span-7">
+                    <h4 class="text-sm font-black text-slate-500 mb-1 uppercase tracking-wider">🌟 實物檔案與文化</h4>
+                    <p id="scenic-desc" class="text-slate-700 leading-relaxed font-medium">這是景點的真實介紹文字...</p>
+                </div>
+            </div>
+
+            <!-- 答題與購地規則提示區 -->
+            <div class="p-5 bg-teal-50/50 rounded-2xl border-2 border-dashed border-teal-200 text-sm md:text-base">
+                <div class="flex items-center space-x-2 text-teal-900 font-extrabold mb-3">
+                    <i class="fa-solid fa-graduation-cap text-teal-600 text-xl animate-bounce"></i>
+                    <span>數學機率大挑戰：購地折扣賽</span>
+                </div>
+                <p id="scenic-mechanic-text" class="text-slate-600 mb-4 leading-relaxed">
+                    🟢 答對此題：即可享受 <b>70% 超特惠價格</b> 認購！<br>
+                    🔴 答錯此題：必須支付 <b>130% 懲罰性高價</b> 才能認購！
+                </p>
+
+                <!-- 機率題目區 -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4">
+                    <p id="scenic-quiz-question" class="font-black text-slate-800 leading-relaxed">題目載入中...</p>
+                </div>
+
+                <!-- 選項按鈕 -->
+                <div id="scenic-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- 動態按鈕 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部動作按鈕 -->
+        <div class="p-4 bg-slate-50 border-t border-slate-100 flex space-x-3 justify-end text-sm md:text-base">
+            <button id="scenic-action-btn" class="px-8 py-3.5 bg-gradient-to-r from-teal-500 via-emerald-600 to-orange-500 text-white font-black rounded-xl shadow-md hover:shadow-lg transition transform active:scale-[0.98] hidden">
+                決定認購
+            </button>
+            <button id="scenic-skip-btn" onclick="closeModal('scenic')" class="px-6 py-3.5 bg-slate-200 hover:bg-slate-300 text-slate-600 font-bold rounded-xl transition">
+                放棄認購
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- STREAMING_CHUNK: Designing Card, Jail, Warning, and Image Cropper Modals... -->
+<!-- 機遇卡牌彈出窗 -->
+<div id="card-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div id="card-theme-bg-panel" class="rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center text-white transform scale-95 transition-all duration-200">
+        <!-- 滿版色塊主題卡片 -->
+        <div class="mx-auto w-24 h-24 bg-white/25 rounded-full flex items-center justify-center text-6xl font-black mb-5 shadow-lg">
+            <span id="card-big-symbol">?</span>
+        </div>
+        <span id="card-type-title" class="text-sm font-black bg-white/20 text-white px-4 py-1.5 rounded-full uppercase tracking-widest font-bold font-black">機率奇遇</span>
+        <h3 id="card-title-text" class="text-3xl font-black text-white mt-4 mb-3">驚喜卡牌！</h3>
+        <p id="card-body-text" class="text-base sm:text-lg text-slate-100 mb-8 leading-relaxed font-bold font-black">這是卡片效果說明...</p>
+        <button onclick="applyCardAction()" class="w-full py-4 bg-white text-teal-900 hover:bg-slate-100 text-base font-black rounded-2xl shadow-xl transition transform active:scale-95">
+            收到，立即執行！
+        </button>
+    </div>
+</div>
+
+<!-- 留堂輔導室彈出窗 -->
+<div id="jail-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl border border-slate-100 text-center transform scale-95 transition-all duration-200">
+        <div class="mx-auto w-20 h-20 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center text-4xl mb-4 animate-bounce">
+            <i class="fa-solid fa-user-clock"></i>
+        </div>
+        <span class="text-xs font-black text-rose-600 bg-rose-50 px-4 py-1.5 rounded-full uppercase tracking-widest font-bold">數學留堂輔導班</span>
+        <h3 class="text-2xl font-black text-slate-800 mt-4 mb-3">機率公式不熟，留校加強中</h3>
+        <p class="text-sm md:text-base text-slate-500 mb-6 leading-relaxed">該小組必須在此溫習一回合。可選擇付出輔導研究耗材費 $1,000 元直接通關，或使用「免輔導通行證」！</p>
+        
+        <div class="space-y-3" id="jail-options-container">
+            <!-- 動態保釋按鈕 -->
+        </div>
+    </div>
+</div>
+
+<!-- 溫馨提示彈出窗 -->
+<div id="message-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl border border-slate-100 text-center transform scale-95 transition-all duration-200">
+        <div id="msg-icon-container" class="mx-auto w-20 h-20 bg-teal-50 text-teal-600 rounded-full flex items-center justify-center text-4xl mb-5 shadow-inner">
+            <i class="fa-solid fa-circle-info"></i>
+        </div>
+        <h3 id="msg-title" class="text-2xl font-black text-slate-800 mb-3">溫馨提示</h3>
+        <p id="msg-body" class="text-sm md:text-base text-slate-600 mb-6 leading-relaxed font-semibold">提示內容</p>
+        <button id="msg-btn" class="w-full py-4 bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-extrabold rounded-2xl shadow-lg hover:shadow-xl transition text-base">
+            我知道了
+        </button>
+    </div>
+</div>
+
+<!-- 裁切自訂 Logo 彈出窗 -->
+<div id="crop-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-[60] flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-6 max-w-2xl w-full mx-4 shadow-2xl border border-teal-100 max-h-[92vh] flex flex-col transform scale-95 transition-all duration-200">
+        <div class="flex justify-between items-center border-b border-slate-150 pb-3 mb-3">
+            <h3 class="text-xl font-black text-slate-800 flex items-center">
+                <i class="fa-solid fa-crop-simple mr-2.5 text-teal-500 animate-pulse"></i>
+                <span>調整與裁切自訂 Logo</span>
+            </h3>
+            <button onclick="closeModal('crop')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-2xl"></i></button>
+        </div>
+        
+        <!-- 裁切預覽主畫面 -->
+        <div class="flex-grow overflow-hidden bg-slate-100 rounded-2xl flex items-center justify-center min-h-[300px] max-h-[50vh] border-2 border-slate-200 shadow-inner">
+            <img id="cropper-image" src="" alt="待裁切圖片" class="max-w-full max-h-full block">
+        </div>
+        
+        <!-- 微調與輔助控制欄位 -->
+        <div class="mt-4 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex flex-wrap gap-2">
+                <button id="btn-zoom-in" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-extrabold text-xs flex items-center space-x-1.5 transition">
+                    <i class="fa-solid fa-magnifying-glass-plus text-teal-600"></i> <span>放大</span>
+                </button>
+                <button id="btn-zoom-out" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-extrabold text-xs flex items-center space-x-1.5 transition">
+                    <i class="fa-solid fa-magnifying-glass-minus text-teal-600"></i> <span>縮小</span>
+                </button>
+                <button id="btn-rotate-left" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-extrabold text-xs flex items-center space-x-1.5 transition">
+                    <i class="fa-solid fa-rotate-left text-orange-500"></i> <span>向左旋轉</span>
+                </button>
+                <button id="btn-rotate-right" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-extrabold text-xs flex items-center space-x-1.5 transition">
+                    <i class="fa-solid fa-rotate-right text-orange-500"></i> <span>向右旋轉</span>
+                </button>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <span class="text-xs font-black text-slate-500">裁切比例:</span>
+                <select id="crop-aspect-ratio" class="p-2 border rounded-xl text-xs font-black bg-white focus:ring-2 focus:ring-teal-500 cursor-pointer">
+                    <option value="NaN" selected>自由比例 (推薦)</option>
+                    <option value="1">1:1 (正方形)</option>
+                    <option value="1.5">3:2 (標準橫版)</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- 動作確認列 -->
+        <div class="mt-5 flex space-x-3 justify-end text-sm">
+            <button onclick="closeModal('crop')" class="px-5 py-3.5 bg-slate-200 hover:bg-slate-300 text-slate-600 font-bold rounded-xl transition">
+                取消
+            </button>
+            <button id="btn-crop-confirm" class="px-8 py-3.5 bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-black rounded-xl shadow-md hover:shadow-lg transition transform active:scale-95">
+                確認裁切並套用 Logo
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- STREAMING_CHUNK: Designing the Edit Quiz and Excel Import/Export Backstage Modal... -->
+<!-- 後台編輯與題庫設定彈窗 -->
+<div id="edit-quiz-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-6 max-w-3xl w-full mx-4 shadow-2xl border border-teal-100 max-h-[90vh] flex flex-col transform scale-95 transition-all duration-200">
+        <div class="flex justify-between items-center border-b border-slate-150 pb-3 mb-3 text-sm md:text-base">
+            <h3 class="text-xl font-black text-slate-800"><i class="fa-solid fa-file-import mr-2 text-teal-500"></i> 機率大富翁後台設定與編輯器</h3>
+            <button onclick="closeModal('edit-quiz')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-2xl"></i></button>
+        </div>
+
+        <!-- EXCEL 與 JSON 雙系統管理區 -->
+        <div class="p-3 bg-gradient-to-r from-teal-50 to-emerald-50 rounded-xl border border-teal-100 text-xs mb-3 space-y-3">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                <span class="font-black text-emerald-900">📊 1. 課堂 Excel 大數據套件一鍵同步 (推薦)</span>
+                <div class="flex space-x-1.5 flex-wrap">
+                    <button onclick="downloadExcelTemplate()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded shadow transition">下載 Excel 試算表範本</button>
+                    <label class="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded shadow cursor-pointer transition">
+                        <span>上傳 Excel 套用</span>
+                        <input type="file" id="excel-uploader-modal" accept=".xlsx, .xls" class="hidden" onchange="handleExcelUpload(event)">
+                    </label>
+                </div>
+            </div>
+            
+            <div class="border-t border-slate-200/60 pt-2">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-black text-teal-900">📋 2. JSON 大文字備份 (可複製整套設定)</span>
+                    <div class="flex space-x-1.5">
+                        <button onclick="importAllData()" class="px-2.5 py-1 bg-teal-600 text-white font-bold rounded shadow hover:bg-teal-700 transition">匯入 JSON</button>
+                        <button onclick="exportAllData()" class="px-2.5 py-1 bg-slate-600 text-white font-bold rounded shadow hover:bg-slate-700 transition">導出 JSON 備份</button>
+                    </div>
+                </div>
+                <textarea id="json-all-io" rows="2" class="w-full p-2 rounded-lg border border-slate-200 font-mono text-[10px] bg-white focus:ring-1 focus:ring-teal-500" placeholder="貼上完整備份 JSON 於此..."></textarea>
+            </div>
+        </div>
+
+        <!-- 卡牌與地圖格設定 Tabs -->
+        <div class="flex border-b border-slate-200 mb-3 overflow-x-auto text-xs md:text-sm font-black whitespace-nowrap">
+            <button id="tab-quiz" onclick="switchEditorTab('quiz')" class="px-4 py-2 border-b-2 border-teal-600 text-teal-600">🧠 機率問題</button>
+            <button id="tab-chance" onclick="switchEditorTab('chance')" class="px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800">❓ 機會卡</button>
+            <button id="tab-fate" onclick="switchEditorTab('fate')" class="px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800">❗ 命運卡</button>
+            <button id="tab-bomb" onclick="switchEditorTab('bomb')" class="px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800">💣 炸彈卡</button>
+            <button id="tab-status" onclick="switchEditorTab('status')" class="px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800">🌀 狀況卡</button>
+            <button id="tab-spaces" onclick="switchEditorTab('spaces')" class="px-4 py-2 border-b-2 border-transparent text-emerald-600 hover:text-emerald-800">🗺️ 地圖格設定</button>
+        </div>
+
+        <div class="flex-grow overflow-y-auto space-y-4 mb-3 pr-1 text-xs md:text-sm">
+            <!-- 後台單筆新增與更新編輯區 -->
+            <div id="editor-form-box" class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <!-- 動態由 JS 渲染對應類型的表單 -->
+            </div>
+
+            <!-- 列表區 -->
+            <div id="editor-list-section">
+                <h4 class="font-black text-slate-700 mb-2">當前資料清單 (<span id="total-items-count">0</span> 項)</h4>
+                <div id="items-list" class="space-y-1.5 max-h-[160px] overflow-y-auto"></div>
+            </div>
+        </div>
+        <button onclick="closeModal('edit-quiz')" class="w-full py-3.5 bg-slate-800 text-white font-black rounded-xl">完成並關閉</button>
+    </div>
+</div>
+
+<!-- 玩法指南彈出窗 -->
+<div id="howToPlay-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-8 max-w-lg w-full mx-4 shadow-2xl border border-teal-100 max-h-[80vh] flex flex-col transform scale-95 transition-all duration-200">
+        <div class="flex justify-between items-center border-b border-slate-150 pb-3 mb-4">
+            <h3 class="text-xl font-black text-slate-800"><i class="fa-solid fa-circle-info mr-2 text-teal-500"></i> 永安機率之旅漫遊指南</h3>
+            <button onclick="closeModal('howToPlay')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-2xl"></i></button>
+        </div>
+        <div class="flex-grow overflow-y-auto space-y-4 pr-1 text-sm text-slate-600 leading-relaxed font-medium">
+            <div>
+                <h4 class="font-black text-slate-800 flex items-center mb-1">🗺️ 1. 30 格永安實景地圖</h4>
+                <p>學生組別從 <b>起點（1 號 綠色隧道入口）</b> 出發，終點是 <b>30 號 永安漁港防波堤燈塔</b>。抵達終點可獲得 $5,000 大獎，且遊戲在此刻結算！</p>
+            </div>
+            <div>
+                <h4 class="font-black text-slate-800 flex items-center mb-1">📐 2. 購地機率問答挑戰</h4>
+                <p>當踩到無人擁有的地產，學生必須回答隨機機率題（或景點專屬特製題目）：
+                <br>🟢 <b>答對者</b>：享有 <b>70% 優惠折扣價</b> 認購該土地！
+                <br>❌ <b>答錯者</b>：必須付出原價 <b>1.3 倍的懲罰價格</b> 才能購入。</p>
+            </div>
+            <div>
+                <h4 class="font-black text-slate-800 flex items-center mb-1">🏦 3. 踩到對手土地：防禦答題與強制併購</h4>
+                <p>若踩到其他玩家的領地：
+                <br>1. **防禦答題**：過路者必須回答一題機率題。若<b>答對</b>，其需支付的房租<b>減半 (50%)</b>；若答錯，則必須支付全額房租！
+                <br>2. **惡意併購**：防禦答對者，可自由選擇是否以 <b>1.5 倍高價強制買斷（奪取）</b> 該名下的地產！</p>
+            </div>
+            <div>
+                <h4 class="font-black text-slate-800 flex items-center mb-1">🃏 4. 卡牌與地圖客製化後台</h4>
+                <p>老師在自訂後台，不僅可以新增機會、命運、炸彈及狀況卡，還可以<b>直接下載與上傳 Excel 檔案</b>來設定每一個地圖格的名字、價格、簡介與專屬考題！</p>
+            </div>
+        </div>
+        <button onclick="closeModal('howToPlay')" class="w-full mt-4 py-3 bg-slate-800 text-white font-bold rounded-xl">我知道了</button>
+    </div>
+</div>
+
+<!-- 結算贏家彈出窗 -->
+<div id="winner-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center hidden opacity-0 transition-all duration-200">
+    <div class="bg-white rounded-3xl p-10 max-w-lg w-full mx-4 shadow-2xl border border-slate-100 text-center transform scale-95 transition-all duration-200">
+        <div class="mx-auto w-24 h-24 bg-teal-100 text-teal-500 rounded-full flex items-center justify-center text-5xl mb-5 animate-bounce shadow-md">
+            👑
+        </div>
+        <h3 class="text-3xl font-black text-slate-800 mb-3">🎉 競賽結算！</h3>
+        <p id="winner-text" class="text-lg md:text-xl font-bold text-teal-600 mb-6 font-black">組別 1 抵達終點！</p>
+        <div id="winner-ranking-list" class="space-y-3 mb-6 text-base text-left"></div>
+        <button onclick="location.reload()" class="w-full py-4 bg-gradient-to-r from-teal-500 via-emerald-600 to-orange-500 text-white font-extrabold rounded-2xl shadow-xl">
+            重啟海岸巡遊！
+        </button>
+    </div>
+</div>
+
+<!-- 頁尾 -->
+<footer class="w-full text-center py-3 text-xs text-slate-600 font-bold bg-white/25 backdrop-blur-sm rounded-xl mt-3">
+    永安機率大富翁 v8.0 • 2026 史懷哲成長營（中央大學 x 大坡國中 x 永安實中）專屬數學素養智慧教具
+</footer>
+
+<!-- STREAMING_CHUNK: Declaring core variables, audio synthesizer, and random logic... -->
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            if (type === 'click') {
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+            } else if (type === 'dice') {
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+            } else if (type === 'money') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(980, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(1400, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'success') {
+                osc.frequency.setValueAtTime(523, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(659, audioCtx.currentTime + 0.08);
+                osc.frequency.setValueAtTime(784, audioCtx.currentTime + 0.16);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+            } else if (type === 'jail') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(90, audioCtx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            }
+        } catch (e) { console.warn("音訊尚未解鎖", e); }
+    }
+
+    // 精確的 Crypto 真隨機骰子函數：杜絕任何數字偏好
+    function getSecureRoll() {
+        try {
+            const array = new Uint32Array(1);
+            window.crypto.getRandomValues(array);
+            return (array[0] % 6) + 1;
+        } catch (e) {
+            return Math.floor(Math.random() * 6) + 1;
+        }
+    }
+
+    const defaultEmojis = ['🚶', '🚲', '🛶', '🚗'];
+    // 史懷哲活力橘、海洋湖綠、亮麗天藍、陽光桃紅配色系統
+    const playerColors = ['#f97316', '#0d9488', '#0ea5e9', '#ec4899']; 
+    const playerGradients = [
+        'from-orange-500 to-amber-600',
+        'from-teal-500 to-emerald-600',
+        'from-sky-500 to-blue-600',
+        'from-pink-500 to-rose-600'
+    ];
+
+    // STREAMING_CHUNK: Declaring spaces and default quiz banks...
+    const spaces = [
+        { id: 0, name: "綠色隧道入口 (GO)", type: "special", desc: "新屋綠色走廊著名的北端起點。每次經過可得低碳科研獎勵金 $1,500 元。", icon: "🚶", color: "#64748b", img: "[https://images.unsplash.com/photo-1541625602330-2277a4c46182?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1541625602330-2277a4c46182?auto=format&fit=crop&w=600&q=80)" },
+        { id: 1, name: "新屋綠色走廊自行車道", type: "property", price: 800, rent: 80, desc: "全長約4.3公里，兩旁林蔭成蔭，是桃園最知名的海線鐵馬綠色隧道。", icon: "🚲", colorGroup: "lane1", color: "#8b5cf6", img: "[https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=600&q=80)" },
+        { id: 2, name: "新屋沿海防風林", type: "property", price: 1000, rent: 100, desc: "新屋沿海種植了密集的木麻黃與防風林，用來阻擋東北季風與防沙沙丘，是重要的生態廊道。", icon: "🌳", colorGroup: "lane1", color: "#8b5cf6", img: "[https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=600&q=80)" },
+        { id: 3, name: "機會挑戰卡", type: "chance", icon: "❓", color: "#eab308" },
+        { id: 4, name: "桃園市立永安國中", type: "property", price: 1200, rent: 120, desc: "永安當地的客家文化特色國中，以多元雙語與海洋教育見長。", icon: "🏫", colorGroup: "school", color: "#3b82f6", img: "[https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=80)" },
+        { id: 5, name: "桃園市立大坡國中", type: "property", price: 1200, rent: 120, desc: "桃園新屋偏鄉推動科學創客與在地客家牽罟教育的優質國中學校。", icon: "🏫", colorGroup: "school", color: "#3b82f6", img: "[https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=600&q=80)" },
+        { id: 6, name: "環境維護碳稅", type: "tax", amount: 1000, icon: "💸", color: "#ef4444" },
+        { id: 7, name: "蚵殼港港口伯公祠", type: "property", price: 1500, rent: 150, desc: "座落在海岸線旁的古老伯公祠（土地公），守護著港口出海捕魚的客家先民安全。", icon: "⛩️", colorGroup: "culture", color: "#10b981", img: "[https://images.unsplash.com/photo-1601042879364-f3947d3f9c16?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1601042879364-f3947d3f9c16?auto=format&fit=crop&w=600&q=80)" },
+        { id: 8, name: "新屋石滬故事館", type: "property", price: 1500, rent: 150, desc: "蚵間里百年石滬歷史故事活化基地，展示先民利用潮汐捕魚的石智慧。", icon: "🏛️", colorGroup: "culture", color: "#10b981", img: "[https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=600&q=80)" },
+        { id: 9, name: "海洋客家牽罟文化館", type: "property", price: 1600, rent: 160, desc: "以牽罟(親水拉網捕魚)文化保存為主題的體驗館，傳承海洋客家人的堅韌毅力與團結精神。", icon: "🎣", colorGroup: "culture", color: "#10b981", img: "[https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80)" },
+        
+        { id: 10, name: "期望值命運卡", type: "fate", icon: "❗", color: "#0ea5e9" },
+        { id: 11, name: "九斗村有機休閒農場", type: "property", price: 1800, rent: 180, desc: "新屋知名的有機休閒農場，提倡低碳無毒農業與客家鄉土焢窯體驗。", icon: "🚜", colorGroup: "nature1", color: "#0ea5e9", img: "[https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=600&q=80)" },
+        { id: 12, name: "新屋沿海風力發電機", type: "utility", price: 2000, rent: 200, desc: "沿著海防長廊矗立的一座座巨大白色風力發電機，將強勁的海風轉化為逆風與乾淨電能。", icon: "⚡", color: "#a855f7", img: "[https://images.unsplash.com/photo-1466611653911-95081537e5b7?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1466611653911-95081537e5b7?auto=format&fit=crop&w=600&q=80)" },
+        { id: 13, name: "數學留堂室", type: "gotojail", icon: "🚨", color: "#f43f5e" },
+        { id: 14, name: "數學留堂輔導班", type: "jail", desc: "學生在此接受機率基礎輔導。要加油算對題目才能早點放學回家喔！", icon: "🏫", color: "#64748b" },
+        { id: 15, name: "新屋笨港天后宮", type: "property", price: 2200, rent: 220, desc: "當地著名的媽祖信仰中心，擁有一尊高達30公尺、傲視全台的青銅媽祖巨神像。", icon: "⛩️", colorGroup: "temple", color: "#f59e0b", img: "[https://images.unsplash.com/photo-1590001155093-a3c66ab0c3ff?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1590001155093-a3c66ab0c3ff?auto=format&fit=crop&w=600&q=80)" },
+        { id: 16, name: "笨港海岸五路福德祠", type: "property", price: 2200, rent: 220, desc: "緊鄰新屋海岸線的古老土地公廟，守護著永安與笨港一帶出海人的安全。", icon: "⛩️", colorGroup: "temple", color: "#f59e0b", img: "[https://images.unsplash.com/photo-1590001155093-a3c66ab0c3ff?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1590001155093-a3c66ab0c3ff?auto=format&fit=crop&w=600&q=80)" },
+        { id: 17, name: "大坡淨水場", type: "utility", price: 2000, rent: 200, desc: "供應新屋與沿海民生用水的重要自來水基礎淨水場站。", icon: "💧", color: "#a855f7", img: "[https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=600&q=80)" },
+        { id: 18, name: "永安炸彈卡", type: "bomb", icon: "💣", color: "#ef4444" },
+        { id: 19, name: "新屋濱海植物園", type: "property", price: 2400, rent: 240, desc: "孕育著沙灘林木防風植物的自然教室，在保護沙灘不被海蝕上功不可沒。", icon: "🌱", colorGroup: "nature2", color: "#14b8a6", img: "[https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80)" },
+        
+        { id: 20, name: "新屋後湖溪生態園區", type: "property", price: 2400, rent: 240, desc: "半封閉的寬闊海河水域，不易受到海浪風暴影響，是近年體驗夕陽獨木舟劃船最夯的熱點。", icon: "🛶", colorGroup: "nature2", color: "#14b8a6", img: "[https://images.unsplash.com/photo-1471086569966-db3eebc25a59?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1471086569966-db3eebc25a59?auto=format&fit=crop&w=600&q=80)" },
+        { id: 21, name: "綠色走廊觀海亭", type: "property", price: 2600, rent: 260, desc: "位於新屋綠色隧道中段靠海側的木造涼亭，登高能直接吹著海風，欣賞遼闊的台灣海峽夕陽。", icon: "🌅", colorGroup: "ocean", color: "#0d9488", img: "[https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=600&q=80)" },
+        { id: 22, name: "永安狀況卡", type: "status", icon: "🌀", color: "#10b981" },
+        { id: 23, name: "永安漁港彩虹觀光橋", type: "property", price: 2800, rent: 280, desc: "跨越永安漁港內港的巨大鋼拱彩虹橋，每逢入暮點亮七彩光芒，為浪漫地標。", icon: "🌈", colorGroup: "ocean", color: "#0d9488", img: "[https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=600&q=80)" },
+        { id: 24, name: "永安觀光漁市鮮魚區", type: "property", price: 3000, rent: 300, desc: "永安漁港內最熱鬧的生鮮區，現撈活魚、鮮蝦與海蟹琳瑯滿目。", icon: "🐟", colorGroup: "market", color: "#ec4899", img: "[https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=600&q=80)" },
+        { id: 25, name: "永安港北岸遊憩沙灘", type: "special", desc: "寬廣綿密的黃金沙灘，適合散步踏浪。在此安全補給獲得教育補助金 $1,000 元。", icon: "🔋", color: "#22c55e", img: "[https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80)" },
+        { id: 26, name: "永安海螺文化體驗園區", type: "property", price: 3200, rent: 320, desc: "以海洋客家海螺「牽罟吹螺」為意象設計的純白流線藝術建築，是全台最美的新地景展館。", icon: "🐚", colorGroup: "shell", color: "#e11d48", img: "[https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80)" },
+        { id: 27, name: "海螺館九層風鈴藝術地景", type: "property", price: 3200, rent: 320, desc: "名為「在海的叮嚀聲中‧誕生」之巨型九層風鈴裝置，能隨風發出清脆的叮嚀與和弦琴聲。", icon: "🎨", colorGroup: "shell", color: "#e11d48", img: "[https://images.unsplash.com/photo-1518173946687-a4c8a383392e?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1518173946687-a4c8a383392e?auto=format&fit=crop&w=600&q=80)" },
+        { id: 28, name: "機率智多星特別格", type: "special_quiz", icon: "🧠", color: "#a855f7" },
+        { id: 29, name: "永安漁港防波堤燈塔 (GOAL)", type: "goal", desc: "率先成功抵達防波堤燈塔！完成永安海岸漫遊，榮獲海洋機率學家獎金 $5,000 元！", icon: "🏆", color: "#ea580c", img: "[https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=80)" }
+    ];
+
+    // 10x7 的環狀地圖座標映射
+    const gridMapping = [
+        { r: 1, c: 1 }, { r: 1, c: 2 }, { r: 1, c: 3 }, { r: 1, c: 4 }, { r: 1, c: 5 }, { r: 1, c: 6 }, { r: 1, c: 7 }, { r: 1, c: 8 }, { r: 1, c: 9 }, { r: 1, c: 10 },
+        { r: 2, c: 10 }, { r: 3, c: 10 }, { r: 4, c: 10 }, { r: 5, c: 10 }, { r: 6, c: 10 }, { r: 7, c: 10 },
+        { r: 7, c: 9 }, { r: 7, c: 8 }, { r: 7, c: 7 }, { r: 7, c: 6 }, { r: 7, c: 5 }, { r: 7, c: 4 }, { r: 7, c: 3 }, { r: 7, c: 2 }, { r: 7, c: 1 },
+        { r: 6, c: 1 }, { r: 5, c: 1 }, { r: 4, c: 1 }, { r: 3, c: 1 }, { r: 2, c: 1 }
+    ];
+
+    let quizBank = [
+        { q: "同時投擲兩枚公正的十元硬幣一次，兩枚皆出現「正面」的機率是多少？", o: ["1/4", "1/2", "3/4", "1/8"], a: 0 },
+        { q: "投擲一顆公正的 1~6 點骰子，出現點數為「質數（2, 3, 5）」的機率是多少？", o: ["1/2", "1/3", "2/3", "1/6"], a: 0 },
+        { q: "箱子裡有 4 個紅球與 6 個藍球。隨機抽取一球，抽中紅球的機率是多少？", o: ["2/5", "3/5", "1/2", "4/5"], a: 0 },
+        { q: "同時投擲兩顆公正骰子，兩顆點數相加剛好為 7 的機率是多少？", o: ["1/6", "5/36", "1/12", "7/36"], a: 0 },
+        { q: "某次抽獎標榜中獎率為 2%。這是否代表「只要買 50 張彩券就保證一定會中獎 1 張」嗎？", o: ["不一定，在大數法則下大機率接近2%", "一定，數學定理保證", "連買50次必定會中", "不一定，只有第50張會中"], a: 0 },
+        { q: "永安國中某班級有 12 名男生、18 名女生。若隨機選出一位班長，選中女生的機率是多少？", o: ["3/5", "2/5", "1/2", "3/10"], a: 0 },
+        { q: "投擲一枚硬幣 3 次，恰好出現「2 次正面、1 次反面」的機率是多少？", o: ["3/8", "1/2", "1/4", "5/8"], a: 0 },
+        { q: "投擲一顆公正骰子，出現「3 的倍數」點數的機率是多少？", o: ["1/3", "1/2", "1/6", "2/3"], a: 0 },
+        { q: "投擲硬幣 1,000 次，發現正面的相對頻率接近 0.5。這符合統計學中的哪一項法則？", o: ["大數法則", "質能守恆定律", "排容原理", "重力定律"], a: 0 },
+        { q: "期望值的定義：將每一種可能得到的數值，乘上其發生的什麼，再予以全部相加？", o: ["對應的機率", "發生的次數", "全部總數", "隨機亂數"], a: 0 },
+        { q: "抽獎箱中有一獎為 1,000 元（中獎率 10%），二獎為 200 元（中獎率 30%）。此抽獎的期望值為多少元？", o: ["160 元", "200 元", "120 元", "150 元"], a: 0 },
+        { q: "袋中有大小相同的白球 3 個、黃球 2 個。若一次取出 2 球，此兩球均為白球的機率是多少？", o: ["3/10", "1/5", "3/5", "1/2"], a: 0 },
+        { q: "丟一顆骰子，丟出「小於 5 點」點數的機率是多少？", o: ["2/3", "1/2", "5/6", "1/3"], a: 0 }
+    ];
+
+    let chanceCards = [
+        { text: "大數法則應用：你成功利用電腦模擬 1 萬次丟硬幣，證實相對頻率接近 0.5，獲得低碳科學競賽補助金 $1,500 元。", value: 1500 },
+        { text: "在永安港宣導反賭博機率，幫助同學了解莊家期望值大於玩家，獲頒數學推廣獎學金 $1,000 元。", value: 1000 },
+        { text: "成功解答天后宮聖籤連擲 5 次聖杯機率為 1/32 的數學證明，獲得「免輔導通行證」一張！", isJailFree: true }
+    ];
+
+    let fateCards = [
+        { text: "買了中獎率僅 0.1% 的永安福袋，期望值極低，白花了 $1,200 元。", value: -1200 },
+        { text: "參與大坡國中機率期望值專題製作，獲得桃園市科學展覽特優，獲得研發獎金 $2,500 元。", value: 2500 },
+        { text: "請全組同學一起在永安漁市熟食區享用特色美食「炸小黃魚」，平攤後支付了 $1,500 元。", value: -1500 }
+    ];
+
+    let bombCards = [
+        { text: "計算機率時原子筆突然漏水，墨汁炸開弄髒科研筆記，扣除材料費 $800 元。", value: -800 },
+        { text: "答題不慎踩中機率隱性地雷，全隊陷入短暫迷茫，遭到校內科技社團課罰金 $1,200 元。", value: -1200 },
+        { text: "解答聖誕樹碎燈泡裝飾期望值失誤，氣球當場爆破，扣除意外復原費 $1,500 元。", value: -1500 }
+    ];
+
+    let statusCards = [
+        { text: "突發狀況：大坡淨水場水管臨時加壓，所有小組向目前的地主支付 $300 元過路維護水費。", isGlobalTax: true, value: -300 },
+        { text: "突發狀況：海風過大，單車行駛困難！獲得環島低碳路段安全津貼 $1,000 元。", value: 1000 },
+        { text: "突發狀況：永安港彩虹觀光橋夜間雷擊，線路斷電，大家共同捐款 $500 元用於環保修繕工程。", value: -500 }
+    ];
+
+    // 運行時變數
+    let players = [];
+    let activePlayerIndex = 0;
+    let isDiceRolledThisTurn = false;
+    let activeCardPayload = null; 
+    let activeScenicSpace = null; 
+    let currentTargetPrice = 0;
+    let currentEditorTab = 'quiz';
+
+    // STREAMING_CHUNK: Fetching DOM elements...
+    // 頁面元素
+    const playerCountSelect = document.getElementById('player-count');
+    const initialMoneySelect = document.getElementById('initial-money-select');
+    const initialMoneyCustom = document.getElementById('initial-money-custom');
+    const playerDetailsContainer = document.getElementById('player-details');
+    const setupScreen = document.getElementById('setup-screen');
+    const gameInterface = document.getElementById('game-interface');
+    const boardGrid = document.getElementById('board-grid');
+    const playersListContainer = document.getElementById('players-list-container');
+    const gameLogs = document.getElementById('game-logs');
+    const currentTurnDisplay = document.getElementById('current-turn-display');
+    const activePlayerLbl = document.getElementById('active-player-lbl');
+    const rollDiceBtn = document.getElementById('roll-dice-btn');
+    const endTurnBtn = document.getElementById('end-turn-btn');
+    const jsonAllIO = document.getElementById('json-all-io');
+
+    function getSelectedDefaultMoney() {
+        if (initialMoneySelect.value === 'custom') {
+            return parseInt(initialMoneyCustom.value) || 12000;
+        }
+        return parseInt(initialMoneySelect.value);
+    }
+
+    function syncPlayerMoneyWithDefault() {
+        const defaultMoney = getSelectedDefaultMoney();
+        const count = parseInt(playerCountSelect.value);
+        for (let i = 0; i < count; i++) {
+            const input = document.getElementById(`player-money-${i}`);
+            if (input) input.value = defaultMoney;
+        }
+    }
+
+    function updatePlayerDetailsView() {
+        const count = parseInt(playerCountSelect.value);
+        playerDetailsContainer.innerHTML = '';
+        const defaultMoney = getSelectedDefaultMoney();
+
+        for (let i = 0; i < count; i++) {
+            const card = document.createElement('div');
+            card.className = 'border-2 border-teal-100 rounded-3xl p-4 bg-white shadow-md flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-4 transition hover:border-teal-400';
+            
+            const colorBadge = document.createElement('div');
+            colorBadge.className = 'w-3 h-10 rounded-full hidden md:block shadow-inner';
+            colorBadge.style.backgroundColor = playerColors[i];
+            card.appendChild(colorBadge);
+
+            const cols = document.createElement('div');
+            cols.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3 flex-grow';
+
+            const c1 = document.createElement('div');
+            c1.innerHTML = `<label class="block text-xs font-black text-slate-500 mb-1 uppercase tracking-wide">小組 ${i+1} 隊名</label>`;
+            const nameInp = document.createElement('input');
+            nameInp.type = 'text';
+            nameInp.id = `player-name-${i}`;
+            nameInp.className = 'w-full px-3 py-1.5 font-black text-slate-800 border-2 border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-sm';
+            nameInp.value = `海岸先鋒 第 ${i+1} 組`;
+            c1.appendChild(nameInp);
+            cols.appendChild(c1);
+
+            const c2 = document.createElement('div');
+            c2.innerHTML = `<label class="block text-xs font-black text-slate-500 mb-1 uppercase tracking-wide">載具 (棋子)</label>`;
+            const emojiSel = document.createElement('select');
+            emojiSel.id = `player-emoji-${i}`;
+            emojiSel.className = 'w-full px-3 py-1.5 font-black border-2 border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-teal-500 text-sm';
+            
+            const labels = [
+                '🚶 走路低碳組',
+                '🚲 鐵馬追風組',
+                '🛶 獨木舟競速組',
+                '🚗 共享電動車組'
+            ];
+            labels.forEach((lbl, idx) => {
+                const opt = document.createElement('option');
+                opt.value = defaultEmojis[idx];
+                opt.textContent = lbl;
+                if (idx === i) opt.selected = true;
+                emojiSel.appendChild(opt);
+            });
+            c2.appendChild(emojiSel);
+            cols.appendChild(c2);
+
+            const c3 = document.createElement('div');
+            c3.innerHTML = `<label class="block text-xs font-black text-slate-500 mb-1 uppercase tracking-wide">組別初始資金 ($)</label>`;
+            const moneyInp = document.createElement('input');
+            moneyInp.type = 'number';
+            moneyInp.id = `player-money-${i}`;
+            moneyInp.className = 'w-full px-3 py-1.5 font-black border-2 border-slate-200 rounded-xl text-emerald-600 text-sm focus:ring-2 focus:ring-teal-500';
+            moneyInp.value = defaultMoney;
+            cols.appendChild(c3);
+            c3.appendChild(moneyInp);
+
+            card.appendChild(cols);
+            playerDetailsContainer.appendChild(card);
+        }
+    }
+
+    playerCountSelect.addEventListener('change', updatePlayerDetailsView);
+    initialMoneySelect.addEventListener('change', () => {
+        initialMoneyCustom.classList.toggle('hidden', initialMoneySelect.value !== 'custom');
+        syncPlayerMoneyWithDefault();
+    });
+    initialMoneyCustom.addEventListener('input', syncPlayerMoneyWithDefault);
+
+    updatePlayerDetailsView();
+
+    function openModal(id) {
+        const el = document.getElementById(`${id}-modal`);
+        if (el) {
+            el.classList.remove('hidden');
+            setTimeout(() => {
+                el.classList.remove('opacity-0');
+                el.querySelector('div').classList.remove('scale-95');
+            }, 50);
+        }
+    }
+
+    function closeModal(id) {
+        const el = document.getElementById(`${id}-modal`);
+        if (el) {
+            el.classList.add('opacity-0');
+            el.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                el.classList.add('hidden');
+            }, 200);
+        }
+    }
+
+    // STREAMING_CHUNK: Setting up the Excel Download Template logic...
+    /**
+     * 1. 產生標準的多 Sheet Excel 試算表範本並立即下載
+     */
+    function downloadExcelTemplate() {
+        try {
+            // 創建一個新的工作簿
+            const wb = XLSX.utils.book_new();
+
+            // 頁籤 1: 機率挑戰
+            const quizData = quizBank.map((item, idx) => ({
+                "題目編號": idx + 1,
+                "題目 (問答題內容)": item.q,
+                "選項A_正確答案": item.o[0],
+                "選項B_干擾項": item.o[1],
+                "選項C_干擾項": item.o[2],
+                "選項D_干擾項": item.o[3]
+            }));
+            const ws1 = XLSX.utils.json_to_sheet(quizData);
+            XLSX.utils.book_append_sheet(wb, ws1, "機率挑戰");
+
+            // 頁籤 2: 機會卡
+            const chanceData = chanceCards.map(item => ({
+                "機會卡卡面描述": item.text,
+                "金額變動 (加錢正數/扣錢負數)": item.value || 0,
+                "是否為免輔導通行證 (是請填YES/否則留空)": item.isJailFree ? "YES" : "NO"
+            }));
+            const ws2 = XLSX.utils.json_to_sheet(chanceData);
+            XLSX.utils.book_append_sheet(wb, ws2, "機會卡");
+
+            // 頁籤 3: 命運卡
+            const fateData = fateCards.map(item => ({
+                "命運卡卡面描述": item.text,
+                "金額變動 (加錢正數/扣錢負數)": item.value || 0
+            }));
+            const ws3 = XLSX.utils.json_to_sheet(fateData);
+            XLSX.utils.book_append_sheet(wb, ws3, "命運卡");
+
+            // 頁籤 4: 炸彈卡
+            const bombData = bombCards.map(item => ({
+                "炸彈卡卡面描述": item.text,
+                "金額變動 (加錢正數/扣錢負數)": item.value || 0
+            }));
+            const ws4 = XLSX.utils.json_to_sheet(bombData);
+            XLSX.utils.book_append_sheet(wb, ws4, "炸彈卡");
+
+            // 頁籤 5: 狀況卡
+            const statusData = statusCards.map(item => ({
+                "狀況卡卡面描述": item.text,
+                "金額變動 (加錢正數/扣錢負數)": item.value || 0,
+                "是否全體玩家共同生效 (是請填YES/否則留空)": item.isGlobalTax ? "YES" : "NO"
+            }));
+            const ws5 = XLSX.utils.json_to_sheet(statusData);
+            XLSX.utils.book_append_sheet(wb, ws5, "狀況卡");
+
+            // 頁籤 6: 地圖格設定
+            const spacesData = spaces.map(item => ({
+                "格子編號(不可更改)": item.id + 1,
+                "地名/格子名稱": item.name,
+                "類型": item.type,
+                "土地認購原價 ($)": item.price || 0,
+                "基礎過路費 ($)": item.rent || 0,
+                "實景圖片網址 (Unsplash連結)": item.img || "",
+                "景點導覽與客家文化介紹": item.desc || "",
+                "專屬特製題目 (若有請填，留空則用隨機題)": item.quiz ? item.quiz.q : "",
+                "專屬正解選項A (若有請填)": item.quiz ? item.quiz.o[0] : "",
+                "專屬選項B (若有請填)": item.quiz ? item.quiz.o[1] : "",
+                "專屬選項C (若有請填)": item.quiz ? item.quiz.o[2] : "",
+                "專屬選項D (若有請填)": item.quiz ? item.quiz.o[3] : ""
+            }));
+            const ws6 = XLSX.utils.json_to_sheet(spacesData);
+            XLSX.utils.book_append_sheet(wb, ws6, "地圖格設定");
+
+            // 輸出並觸發下載
+            XLSX.writeFile(wb, "永安機率大富翁_課堂自訂題庫與設定.xlsx");
+            addLog("📥 成功匯出並下載最新課堂自訂 Excel 範本。", "text-emerald-400 font-bold");
+            showMessage("Excel 範本下載成功！您可以在 Excel 或 Google 試算表中編輯它，完成後再行上傳！", "下載成功", "success");
+        } catch (err) {
+            console.error(err);
+            showMessage("下載 Excel 範本時發生未預期錯誤，請確認瀏覽器支援！", "下載失敗", "danger");
+        }
+    }
+
+    // STREAMING_CHUNK: Setting up the Excel Upload and Parse logic...
+    /**
+     * 2. 讀取並解析使用者上傳的 Excel 檔案
+     */
+    function handleExcelUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        addLog(`📁 正在讀取並解析 Excel 檔案：${file.name}...`);
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+
+                // 解析 1. 機率挑戰
+                if (workbook.SheetNames.includes("機率挑戰")) {
+                    const ws = workbook.Sheets["機率挑戰"];
+                    const rows = XLSX.utils.sheet_to_json(ws);
+                    if (rows.length > 0) {
+                        quizBank = rows.map(r => ({
+                            q: r["題目 (問答題內容)"] || r["題目"] || "",
+                            o: [
+                                r["選項A_正確答案"] || "正確",
+                                r["選項B_干擾項"] || r["選項B"] || "錯誤1",
+                                r["選項C_干擾項"] || r["選項C"] || "錯誤2",
+                                r["選項D_干擾項"] || r["選項D"] || "錯誤3"
+                            ],
+                            a: 0
+                        })).filter(q => q.q.trim() !== "");
+                    }
+                }
+
+                // 解析 2. 機會卡
+                if (workbook.SheetNames.includes("機會卡")) {
+                    const ws = workbook.Sheets["機會卡"];
+                    const rows = XLSX.utils.sheet_to_json(ws);
+                    if (rows.length > 0) {
+                        chanceCards = rows.map(r => ({
+                            text: r["機會卡卡面描述"] || r["卡片描述"] || "",
+                            value: parseInt(r["金額變動 (加錢正數/扣錢負數)"]) || parseInt(r["金額變動"]) || 0,
+                            isJailFree: String(r["是否為免輔導通行證 (是請填YES/否則留空)"] || r["是否免輔導通行證"] || "").trim().toUpperCase() === "YES"
+                        })).filter(c => c.text.trim() !== "");
+                    }
+                }
+
+                // 解析 3. 命運卡
+                if (workbook.SheetNames.includes("命運卡")) {
+                    const ws = workbook.Sheets["命運卡"];
+                    const rows = XLSX.utils.sheet_to_json(ws);
+                    if (rows.length > 0) {
+                        fateCards = rows.map(r => ({
+                            text: r["命運卡卡面描述"] || r["卡片描述"] || "",
+                            value: parseInt(r["金額變動 (加錢正數/扣錢負數)"]) || parseInt(r["金額變動"]) || 0
+                        })).filter(c => c.text.trim() !== "");
+                    }
+                }
+
+                // 解析 4. 炸彈卡
+                if (workbook.SheetNames.includes("炸彈卡")) {
+                    const ws = workbook.Sheets["炸彈卡"];
+                    const rows = XLSX.utils.sheet_to_json(ws);
+                    if (rows.length > 0) {
+                        bombCards = rows.map(r => ({
+                            text: r["炸彈卡卡面描述"] || r["卡片描述"] || "",
+                            value: parseInt(r["金額變動 (加錢正數/扣錢負數)"]) || parseInt(r["金額變動"]) || 0
+                        })).filter(c => c.text.trim() !== "");
+                    }
+                }
+
+                // 解析 5. 狀況卡
+                if (workbook.SheetNames.includes("狀況卡")) {
+                    const ws = workbook.Sheets["狀況卡"];
+                    const rows = XLSX.utils.sheet_to_json(ws);
+                    if (rows.length > 0) {
+                        statusCards = rows.map(r => ({
+                            text: r["狀況卡卡面描述"] || r["卡片描述"] || "",
+                            value: parseInt(r["金額變動 (加錢正數/扣錢負數)"]) || parseInt(r["金額變動"]) || 0,
+                            isGlobalTax: String(r["是否全體玩家共同生效 (是請填YES/否則留空)"] || r["是否全體生效"] || "").trim().toUpperCase() === "YES"
+                        })).filter(c => c.text.trim() !== "");
+                    }
+                }
+
+                // 解析 6. 地圖格設定
+                if (workbook.SheetNames.includes("地圖格設定")) {
+                    const ws = workbook.Sheets["地圖格設定"];
+                    const rows = XLSX.utils.sheet_to_json(ws);
+                    rows.forEach(r => {
+                        const rawId = parseInt(r["格子編號(不可更改)"]) || parseInt(r["格子編號"]);
+                        if (!isNaN(rawId)) {
+                            const targetId = rawId - 1;
+                            const space = spaces.find(s => s.id === targetId);
+                            if (space) {
+                                if (r["地名/格子名稱"] || r["格子名稱"]) space.name = r["地名/格子名稱"] || r["格子名稱"];
+                                if (r["土地認購原價 ($)"] !== undefined || r["景點原價"] !== undefined) {
+                                    space.price = parseInt(r["土地認購原價 ($)"]) || parseInt(r["景點原價"]) || 0;
+                                }
+                                if (r["基礎過路費 ($)"] !== undefined || r["過路費"] !== undefined) {
+                                    space.rent = parseInt(r["基礎過路費 ($)"]) || parseInt(r["過路費"]) || 0;
+                                }
+                                if (r["實景圖片網址 (Unsplash連結)"] || r["圖片網址"]) space.img = r["實景圖片網址 (Unsplash連結)"] || r["圖片網址"];
+                                if (r["景點導覽與客家文化介紹"] || r["景點介紹"]) space.desc = r["景點導覽與客家文化介紹"] || r["景點介紹"];
+
+                                // 特定專屬問題
+                                const customQ = r["專屬特製題目 (若有請填，留空則用隨機題)"] || r["專屬題目(可空)"];
+                                if (customQ && customQ.trim() !== "") {
+                                    space.quiz = {
+                                        q: customQ,
+                                        o: [
+                                            r["專屬正解選項A (若有請填)"] || r["專屬正確選項A(可空)"] || "正確",
+                                            r["專屬選項B (若有請填)"] || r["專屬選項B(可空)"] || "錯誤1",
+                                            r["專屬選項C (若有請填)"] || r["專屬選項C(可空)"] || "錯誤2",
+                                            r["專屬選項D (若有請填)"] || r["專屬選項D(可空)"] || "錯誤3"
+                                        ],
+                                        a: 0
+                                    };
+                                } else {
+                                    delete space.quiz;
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // 重新繪製後台面板與前台地圖
+                if (typeof switchEditorTab === 'function') {
+                    switchEditorTab(currentEditorTab);
+                }
+                renderBoard();
+                updatePlayerTokensOnBoard();
+                renderPlayersList();
+                syncAllDataToTextarea();
+
+                addLog(`📥 成功自 Excel 匯入！共載入 ${quizBank.length} 題機率挑戰、機會/命運卡牌及客製地圖！`, "text-emerald-400 font-bold");
+                showMessage("Excel 題庫與地圖配置已完美匯入並即時生效！", "Excel 匯入完成", "success");
+            } catch (err) {
+                console.error(err);
+                showMessage("Excel 解析失敗！請確認檔案格式是否與範本一致，且沒有毀損或加上不相干的工作表。", "匯入失敗", "danger");
+            }
+        };
+
+        reader.readAsArrayBuffer(file);
+        event.target.value = ''; // 重置 file input
+    }
+
+    function showMessage(msg, title = "溫馨提示", type = "info", callback = null) {
+        document.getElementById('msg-title').innerText = title;
+        document.getElementById('msg-body').innerText = msg;
+        const btn = document.getElementById('msg-btn');
+        btn.onclick = () => {
+            closeModal('message');
+            if (callback) callback();
+        };
+
+        const container = document.getElementById('msg-icon-container');
+        if (type === 'success') {
+            container.className = "mx-auto w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center text-5xl mb-5 shadow-md";
+            container.innerHTML = `<i class="fa-solid fa-circle-check"></i>`;
+            playSound('success');
+        } else if (type === 'danger') {
+            container.className = "mx-auto w-20 h-20 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center text-5xl mb-5 shadow-md";
+            container.innerHTML = `<i class="fa-solid fa-triangle-exclamation animate-bounce"></i>`;
+            playSound('jail');
+        } else {
+            container.className = "mx-auto w-20 h-20 bg-teal-50 text-teal-600 rounded-full flex items-center justify-center text-5xl mb-5 shadow-md";
+            container.innerHTML = `<i class="fa-solid fa-circle-info"></i>`;
+            playSound('click');
+        }
+        openModal('message');
+    }
+
+    // STREAMING_CHUNK: Board rendering and visual styles...
+    function renderBoard() {
+        const centerBay = boardGrid.querySelector('.grid-center-bay');
+        boardGrid.innerHTML = '';
+        if (centerBay) boardGrid.appendChild(centerBay);
+        
+        for (let r = 1; r <= 7; r++) {
+            for (let c = 1; c <= 10; c++) {
+                if (r >= 2 && r <= 6 && c >= 2 && c <= 9) {
+                    continue;
+                }
+
+                const spaceIndex = spaces.findIndex(s => {
+                    const pos = gridMapping[s.id];
+                    return pos.r === r && pos.c === c;
+                });
+
+                if (spaceIndex !== -1) {
+                    const space = spaces[spaceIndex];
+                    const cell = document.createElement('div');
+                    cell.id = `cell-${space.id}`;
+                    cell.style.gridRow = r;
+                    cell.style.gridColumn = c;
+                    
+                    cell.className = "relative border-2 border-slate-300 rounded-2xl flex flex-col justify-between p-2 bg-white hover:bg-slate-50 transition cursor-pointer select-none overflow-hidden h-full text-xs shadow-sm";
+
+                    if (space.type === 'chance') {
+                        cell.className = "relative rounded-2xl flex flex-col items-center justify-center bg-gradient-to-br from-amber-400 to-orange-500 text-white font-black text-4xl shadow-md border-2 border-amber-300 h-full cursor-pointer";
+                        cell.innerHTML = `
+                            <span class="filter drop-shadow text-shadow-contrast font-black">?</span>
+                            <div id="cell-tokens-${space.id}" class="absolute inset-0 flex flex-wrap justify-center items-center gap-1 p-2"></div>
+                            <span class="absolute bottom-1 text-[11px] font-black tracking-widest text-white/95">機會卡</span>
+                        `;
+                        boardGrid.appendChild(cell);
+                        continue;
+                    } else if (space.type === 'fate') {
+                        cell.className = "relative rounded-2xl flex flex-col items-center justify-center bg-gradient-to-br from-teal-50 to-teal-100 text-teal-800 font-black text-4xl shadow-md border-2 border-teal-300 h-full cursor-pointer";
+                        cell.innerHTML = `
+                            <span class="filter drop-shadow text-shadow-contrast font-black text-teal-600">!</span>
+                            <div id="cell-tokens-${space.id}" class="absolute inset-0 flex flex-wrap justify-center items-center gap-1 p-2"></div>
+                            <span class="absolute bottom-1 text-[11px] font-black tracking-widest text-teal-800">命運卡</span>
+                        `;
+                        boardGrid.appendChild(cell);
+                        continue;
+                    } else if (space.type === 'bomb') {
+                        cell.className = "relative rounded-2xl flex flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-rose-100 text-rose-800 font-black text-4xl shadow-md border-2 border-rose-300 h-full cursor-pointer";
+                        cell.innerHTML = `
+                            <span class="filter drop-shadow text-shadow-contrast font-black">💣</span>
+                            <div id="cell-tokens-${space.id}" class="absolute inset-0 flex flex-wrap justify-center items-center gap-1 p-2"></div>
+                            <span class="absolute bottom-1 text-[11px] font-black tracking-widest text-rose-800">炸彈卡</span>
+                        `;
+                        boardGrid.appendChild(cell);
+                        continue;
+                    } else if (space.type === 'status') {
+                        cell.className = "relative rounded-2xl flex flex-col items-center justify-center bg-gradient-to-br from-emerald-50 to-emerald-100 text-emerald-800 font-black text-4xl shadow-md border-2 border-emerald-300 h-full cursor-pointer";
+                        cell.innerHTML = `
+                            <span class="filter drop-shadow text-shadow-contrast font-black">🌀</span>
+                            <div id="cell-tokens-${space.id}" class="absolute inset-0 flex flex-wrap justify-center items-center gap-1 p-2"></div>
+                            <span class="absolute bottom-1 text-[11px] font-black tracking-widest text-emerald-800">狀況卡</span>
+                        `;
+                        boardGrid.appendChild(cell);
+                        continue;
+                    }
+
+                    let colorBar = '';
+                    if (space.type === 'property' || space.type === 'utility') {
+                        colorBar = `<div class="h-2.5 w-full rounded-md shadow-inner" style="background-color: ${space.color || '#94a3b8'}"></div>`;
+                    } else if (space.type === 'special' || space.type === 'goal') {
+                        colorBar = `<div class="h-2.5 w-full rounded-md bg-orange-500 shadow-inner"></div>`;
+                    } else if (space.type === 'gotojail' || space.type === 'jail') {
+                        colorBar = `<div class="h-2.5 w-full rounded-md bg-rose-600 shadow-inner"></div>`;
+                    } else {
+                        colorBar = `<div class="h-2.5 w-full rounded-md bg-purple-500 shadow-inner"></div>`;
+                    }
+
+                    if (space.ownerId !== undefined) {
+                        const owner = players[space.ownerId];
+                        cell.style.borderColor = owner.color;
+                        cell.style.background = `linear-gradient(to bottom, #ffffff 40%, ${owner.color}25)`;
+                        cell.style.borderWidth = '4px';
+                    } else {
+                        cell.style.borderColor = '';
+                        cell.style.background = '';
+                        cell.style.borderWidth = '';
+                    }
+
+                    cell.innerHTML = `
+                        ${colorBar}
+                        <div class="flex justify-between items-center px-1 mt-0.5">
+                            <span class="font-black text-xs text-slate-400">${space.id + 1}</span>
+                            <span class="text-base filter drop-shadow">${space.icon || '📍'}</span>
+                        </div>
+                        <div class="font-black text-sm md:text-base text-slate-800 leading-snug text-center whitespace-normal break-words px-1 flex-grow flex items-center justify-center my-1" title="${space.name}">${space.name}</div>
+                        
+                        <div class="flex flex-col items-center justify-center min-h-[30px] my-1">
+                            <div id="cell-tokens-${space.id}" class="flex flex-wrap justify-center items-center gap-1"></div>
+                        </div>
+
+                        <div id="cell-status-${space.id}" class="text-xs font-black text-center text-slate-500 truncate mt-0.5">
+                            ${space.price ? `$${space.price}` : (space.type === 'gotojail' ? '🚨 輔導室' : (space.type === 'goal' ? '🏆 終點' : '✦'))}
+                        </div>
+                    `;
+
+                    if (space.ownerId !== undefined) {
+                        const owner = players[space.ownerId];
+                        const statusBox = cell.querySelector(`#cell-status-${space.id}`);
+                        let lvlStr = '';
+                        if (space.houseLevel === 1) lvlStr = '🏠';
+                        else if (space.houseLevel === 2) lvlStr = '🏠🏠';
+                        else if (space.houseLevel === 3) lvlStr = '🏨';
+                        statusBox.innerHTML = `<span class="px-2.5 py-1 rounded-full text-white text-[10px] md:text-xs font-black shadow-sm" style="background-color: ${owner.color}">${owner.emoji} ${lvlStr || '已佔領'}</span>`;
+                    }
+
+                    boardGrid.appendChild(cell);
+                }
+            }
+        }
+    }
+
+    // STREAMING_CHUNK: Board updating tokens and player assets list...
+    function updatePlayerTokensOnBoard() {
+        for (let i = 0; i < 30; i++) {
+            const el = document.getElementById(`cell-tokens-${i}`);
+            if (el) el.innerHTML = '';
+        }
+
+        players.forEach((p) => {
+            if (p.isBankrupt) return;
+            const container = document.getElementById(`cell-tokens-${p.position}`);
+            if (container) {
+                const token = document.createElement('span');
+                token.className = "inline-block text-2xl md:text-3xl cursor-default select-none filter drop-shadow-md transition transform hover:scale-150 animate-bounce";
+                token.style.textShadow = `0 0 8px ${p.color}`;
+                token.innerText = p.emoji;
+                token.title = p.name;
+                container.appendChild(token);
+            }
+        });
+    }
+
+    function renderPlayersList() {
+        playersListContainer.innerHTML = '';
+        players.forEach((p) => {
+            const card = document.createElement('div');
+            card.className = `p-3.5 rounded-2xl border-2 transition-all ${p.isBankrupt ? 'opacity-35 bg-slate-100 border-slate-300' : 'bg-slate-50 hover:bg-slate-100 border-teal-100'} flex flex-col space-y-2`;
+            
+            const top = document.createElement('div');
+            top.className = "flex justify-between items-center text-sm md:text-base";
+            
+            top.innerHTML = `
+                <div class="flex items-center space-x-2.5">
+                    <span class="text-2xl filter drop-shadow">${p.emoji}</span>
+                    <div>
+                        <span class="font-black text-slate-900 text-base md:text-lg">${p.name}</span>
+                        ${p.inJail ? '<span class="ml-2 text-xs bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full font-black animate-pulse">輔導補課中</span>' : ''}
+                    </div>
+                </div>
+                <span class="font-black text-lg text-emerald-600">${p.isBankrupt ? '💀 破產退出' : `$${p.money.toLocaleString()}`}</span>
+            `;
+            card.appendChild(top);
+
+            if (!p.isBankrupt) {
+                const properties = spaces.filter(s => s.ownerId === p.id);
+                const propBox = document.createElement('div');
+                propBox.className = "flex flex-wrap gap-1.5";
+                
+                if (properties.length > 0) {
+                    properties.forEach(prop => {
+                        const badge = document.createElement('span');
+                        badge.className = "text-[10px] md:text-xs font-black text-white px-2.5 py-0.5 rounded-lg shadow flex items-center space-x-1";
+                        badge.style.backgroundColor = p.color;
+                        let level = '';
+                        if (prop.houseLevel === 1) level = ' 🏠';
+                        else if (prop.houseLevel === 2) level = ' 🏠🏠';
+                        else if (prop.houseLevel === 3) level = ' 🏨';
+                        badge.innerText = `${prop.name}${level}`;
+                        propBox.appendChild(badge);
+                    });
+                } else {
+                    propBox.innerHTML = `<span class="text-xs text-slate-400 font-bold">目前無置產領地</span>`;
+                }
+                card.appendChild(propBox);
+            }
+
+            playersListContainer.appendChild(card);
+        });
+    }
+
+    // STREAMING_CHUNK: System log mechanism...
+    function addLog(text, colorClass = "text-slate-300") {
+        const timeStr = new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const logItem = document.createElement('div');
+        logItem.className = `${colorClass} leading-tight border-l-2 pl-2 border-slate-700 py-0.5 font-black`;
+        logItem.innerHTML = `<span class="text-slate-500 font-bold mr-1.5">[${timeStr}]</span>${text}`;
+        gameLogs.appendChild(logItem);
+        gameLogs.scrollTop = gameLogs.scrollHeight;
+    }
+
+    function clearLogs() {
+        gameLogs.innerHTML = `<div class="text-slate-500 font-bold">[系統] 日誌已被重置。</div>`;
+        playSound('click');
+    }
+
+    document.getElementById('start-game-btn').addEventListener('click', () => {
+        const count = parseInt(playerCountSelect.value);
+        players = [];
+
+        for (let i = 0; i < count; i++) {
+            const nameInput = document.getElementById(`player-name-${i}`);
+            const emojiSelect = document.getElementById(`player-emoji-${i}`);
+            const moneyInput = document.getElementById(`player-money-${i}`);
+
+            const pName = nameInput ? nameInput.value.trim() : `玩家 ${i+1}`;
+            const pEmoji = emojiSelect ? emojiSelect.value : defaultEmojis[i];
+            const pMoney = moneyInput ? parseInt(moneyInput.value) : getSelectedDefaultMoney();
+
+            if (isNaN(pMoney) || pMoney < 0) {
+                showMessage(`請輸入正確的起始預算金額！`, "數值錯誤", "danger");
+                return;
+            }
+
+            players.push({
+                id: i,
+                name: pName,
+                emoji: pEmoji,
+                money: pMoney,
+                color: playerColors[i],
+                position: 0,
+                inJail: false,
+                getOutOfJailCardCount: 0,
+                isBankrupt: false
+            });
+        }
+
+        spaces.forEach(s => {
+            delete s.ownerId;
+            delete s.houseLevel;
+        });
+
+        setupScreen.classList.add('hidden');
+        gameInterface.classList.remove('hidden');
+
+        renderBoard();
+        updatePlayerTokensOnBoard();
+        renderPlayersList();
+
+        activePlayerIndex = 0;
+        isDiceRolledThisTurn = false;
+        updateTurnDisplay();
+
+        addLog("🏁 永安機率之旅正式啟動！史懷哲小組成員各就各位！", "text-emerald-400 font-black text-sm");
+        playSound('success');
+    });
+
+    function updateTurnDisplay() {
+        const p = players[activePlayerIndex];
+        currentTurnDisplay.innerHTML = `當次回合控局者：${p.emoji} <span class="font-black text-base" style="color: ${p.color}">${p.name}</span>`;
+        activePlayerLbl.innerText = p.name;
+        activePlayerLbl.style.color = p.color;
+
+        if (isDiceRolledThisTurn) {
+            rollDiceBtn.disabled = true;
+            rollDiceBtn.className = "px-5 py-3 bg-slate-100 text-slate-400 font-extrabold text-sm rounded-xl transition flex items-center space-x-1 cursor-not-allowed";
+            endTurnBtn.disabled = false;
+            endTurnBtn.className = "px-5 py-3 bg-gradient-to-r from-teal-500 via-emerald-600 to-teal-700 hover:from-teal-600 hover:to-emerald-750 text-white font-extrabold text-sm rounded-xl shadow-lg transition transform active:scale-95 flex items-center space-x-1";
+        } else {
+            rollDiceBtn.disabled = false;
+            rollDiceBtn.className = "px-5 py-3 bg-gradient-to-r from-teal-500 via-emerald-600 to-orange-500 hover:from-teal-600 hover:to-orange-600 text-white font-extrabold text-sm rounded-xl shadow-lg transition transform active:scale-95 flex items-center space-x-1";
+            endTurnBtn.disabled = true;
+            endTurnBtn.className = "px-5 py-3 bg-slate-200 text-slate-400 font-extrabold text-sm rounded-xl transition flex items-center space-x-1 cursor-not-allowed";
+        }
+    }
+
+    // STREAMING_CHUNK: 3D Dice spin and rolling math calculations...
+    function triggerRollAction() {
+        if (isDiceRolledThisTurn) return;
+        playSound('dice');
+
+        const cube = document.getElementById('cube');
+        rollDiceBtn.disabled = true;
+
+        const roll = getSecureRoll();
+        
+        let targetX = 0;
+        let targetY = 0;
+        switch (roll) {
+            case 1: targetX = 0; targetY = 0; break;
+            case 6: targetX = 0; targetY = 180; break;
+            case 2: targetX = 0; targetY = -90; break;
+            case 5: targetX = 0; targetY = 90; break;
+            case 3: targetX = -90; targetY = 0; break;
+            case 4: targetX = 90; targetY = 0; break;
+        }
+
+        const spinsX = (Math.floor(Math.random() * 4) + 4) * 360; 
+        const spinsY = (Math.floor(Math.random() * 4) + 4) * 360;
+
+        cube.style.transform = `rotateX(${spinsX + targetX}deg) rotateY(${spinsY + targetY}deg) rotateZ(0deg)`;
+
+        setTimeout(() => {
+            const player = players[activePlayerIndex];
+            addLog(`🎲 ${player.name} 投擲出了 <b>${roll} 點</b>！`, "text-teal-500 text-sm");
+            movePlayerSteps(player, roll);
+        }, 1800); 
+    }
+
+    document.getElementById('dice-scene-trigger').addEventListener('click', triggerRollAction);
+    rollDiceBtn.addEventListener('click', triggerRollAction);
+
+    endTurnBtn.addEventListener('click', () => {
+        playSound('click');
+        moveToNextPlayer();
+    });
+
+    function moveToNextPlayer() {
+        let loops = 0;
+        do {
+            activePlayerIndex = (activePlayerIndex + 1) % players.length;
+            loops++;
+        } while (players[activePlayerIndex].isBankrupt && loops < players.length);
+
+        const activePs = players.filter(p => !p.isBankrupt);
+        if (activePs.length <= 1) {
+            gameOver(activePs[0]);
+            return;
+        }
+
+        isDiceRolledThisTurn = false;
+        updateTurnDisplay();
+
+        const nextP = players[activePlayerIndex];
+        addLog(`➡️ 輪到 ${nextP.name} 的機率漫遊回合。`, "text-slate-500");
+
+        if (nextP.inJail) {
+            handleJailTurn(nextP);
+        }
+    }
+
+    // STREAMING_CHUNK: Jail Turn options logic...
+    function handleJailTurn(p) {
+        addLog(`🏫 ${p.name} 正在留堂加強班中溫習機率！`, "text-rose-400");
+        isDiceRolledThisTurn = true; 
+        updateTurnDisplay();
+
+        const container = document.getElementById('jail-options-container');
+        container.innerHTML = '';
+
+        const b1 = document.createElement('button');
+        b1.className = "w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm md:text-base rounded-2xl shadow";
+        b1.innerText = "支付輔導耗材費 $1,000 直接放學";
+        b1.onclick = () => {
+            if (p.money >= 1000) {
+                p.money -= 1000;
+                p.inJail = false;
+                addLog(`💸 ${p.name} 交付 $1,000 輔導研究材料費，順利通過！`, "text-emerald-400");
+                playSound('money');
+                renderPlayersList();
+                closeModal('jail');
+                isDiceRolledThisTurn = false; 
+                updateTurnDisplay();
+            } else {
+                showMessage("該組餘額不夠支付這筆保釋金！", "預算不足", "danger");
+            }
+        };
+        container.appendChild(b1);
+
+        if (p.getOutOfJailCardCount > 0) {
+            const b2 = document.createElement('button');
+            b2.className = "w-full py-3 bg-blue-500 hover:bg-blue-600 text-white font-black text-sm md:text-base rounded-2xl shadow";
+            b2.innerText = `使用免輔導通行證 (餘 ${p.getOutOfJailCardCount} 張)`;
+            b2.onclick = () => {
+                p.getOutOfJailCardCount--;
+                p.inJail = false;
+                addLog(`🎫 ${p.name} 使用「免輔導通行證」，成功重返巡遊！`, "text-emerald-400");
+                renderPlayersList();
+                closeModal('jail');
+                isDiceRolledThisTurn = false; 
+                updateTurnDisplay();
+            };
+            container.appendChild(b2);
+        }
+
+        const b3 = document.createElement('button');
+        b3.className = "w-full py-3 bg-slate-500 hover:bg-slate-600 text-white font-black text-sm md:text-base rounded-2xl shadow";
+        b3.innerText = "本輪留在輔導加強班溫課";
+        b3.onclick = () => {
+            p.inJail = false; 
+            addLog(`😴 ${p.name} 本輪留在輔導加強班，跳過一回合。`, "text-slate-400");
+            closeModal('jail');
+            moveToNextPlayer();
+        };
+        container.appendChild(b3);
+
+        openModal('jail');
+    }
+
+    // STREAMING_CHUNK: Player movement loop...
+    function movePlayerSteps(player, steps) {
+        let count = 0;
+        function step() {
+            if (count < steps) {
+                player.position++;
+                
+                if (player.position >= 29) {
+                    player.position = 29;
+                    updatePlayerTokensOnBoard();
+                    isDiceRolledThisTurn = true;
+                    updateTurnDisplay();
+                    handleLandingOnSpace(player, 29);
+                    return;
+                }
+
+                const cell = document.getElementById(`cell-${player.position}`);
+                if (cell) {
+                    cell.classList.add('token-hop');
+                    setTimeout(() => cell.classList.remove('token-hop'), 400);
+                }
+
+                playSound('click');
+                updatePlayerTokensOnBoard();
+                count++;
+                setTimeout(step, 300);
+            } else {
+                isDiceRolledThisTurn = true;
+                updateTurnDisplay();
+                handleLandingOnSpace(player, player.position);
+            }
+        }
+        step();
+    }
+
+    // STREAMING_CHUNK: Map grid landing handlers...
+    function handleLandingOnSpace(p, pos) {
+        const space = spaces[pos];
+        addLog(`📍 ${p.name} 抵達了 <b>${space.id + 1} 號格：【${space.name}】</b>。`);
+
+        switch (space.type) {
+            case 'property':
+            case 'utility':
+                handlePropertyAndQuiz(p, space);
+                break;
+            case 'chance':
+                drawCard('chance', p);
+                break;
+            case 'fate':
+                drawCard('fate', p);
+                break;
+            case 'bomb':
+                drawCard('bomb', p);
+                break;
+            case 'status':
+                drawCard('status', p);
+                break;
+            case 'tax':
+                deductTax(p, space.amount);
+                break;
+            case 'gotojail':
+                sendPlayerToJail(p);
+                break;
+            case 'special_quiz':
+                triggerSpecialQuiz(p);
+                break;
+            case 'goal':
+                p.money += 5000;
+                addLog("🏆 衝線成功！" + p.name + " 率先抵達防波堤燈塔，獲得終點大獎金 $5,000 元！", "text-orange-500 font-extrabold text-base");
+                playSound('success');
+                gameOver(p);
+                break;
+            case 'special':
+            default:
+                if (space.id === 25) {
+                    p.money += 1000;
+                    addLog(`🔋 補給加能！${p.name} 獲得低碳旅遊金 $1,000 元。`);
+                    playSound('money');
+                    renderPlayersList();
+                }
+                break;
+        }
+    }
+
+    // STREAMING_CHUNK: Property buyout and bidding system...
+    function handlePropertyAndQuiz(p, space) {
+        activeScenicSpace = space;
+
+        if (space.ownerId === undefined) {
+            document.getElementById('scenic-tile-index').innerText = `${space.id + 1} 號 永安地景`;
+            document.getElementById('scenic-title').innerText = space.name;
+            document.getElementById('scenic-desc').innerText = space.desc || '';
+            
+            const realImgEl = document.getElementById('scenic-real-image');
+            realImgEl.src = space.img || "[https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast](https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast)";
+
+            document.getElementById('scenic-mechanic-text').innerHTML = `
+                💰 認購原價：<b>$${space.price}</b><br>
+                🟢 答對挑戰題：享受 <b>7 折優惠價 ($${Math.round(space.price * 0.7)})</b> 認購！<br>
+                🔴 答錯挑戰題：面臨 <b>1.3 倍罰款價 ($${Math.round(space.price * 1.3)})</b> 認購！
+            `;
+
+            const quiz = space.quiz || quizBank[Math.floor(Math.random() * quizBank.length)];
+            document.getElementById('scenic-quiz-question').innerText = quiz.q;
+
+            const optsBox = document.getElementById('scenic-quiz-options');
+            optsBox.innerHTML = '';
+
+            const origOpts = [...quiz.o];
+            const correctText = origOpts[quiz.a];
+            const shuffledOpts = [...origOpts].sort(() => Math.random() - 0.5);
+            const targetCorrectIndex = shuffledOpts.indexOf(correctText);
+
+            shuffledOpts.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-4 rounded-2xl border-2 border-slate-300 hover:bg-teal-50 font-black text-sm md:text-base text-slate-800 transition active:scale-[0.98] shadow-sm";
+                btn.innerHTML = `<b>${String.fromCharCode(65 + idx)}.</b> ${opt}`;
+                btn.onclick = () => {
+                    if (idx === targetCorrectIndex) {
+                        currentTargetPrice = Math.round(space.price * 0.7);
+                        showMessage(`答對了！恭喜獲得 7 折特惠價 $${currentTargetPrice}！`, "答對了！", "success", () => {
+                            showScenicBuyoutAction(p, space, currentTargetPrice, true);
+                        });
+                    } else {
+                        currentTargetPrice = Math.round(space.price * 1.3);
+                        showMessage(`答錯了！正確答案是：${correctText}。必須以 1.3 倍價格 $${currentTargetPrice} 才能認購。`, "答錯了", "danger", () => {
+                            showScenicBuyoutAction(p, space, currentTargetPrice, false);
+                        });
+                    }
+                };
+                optsBox.appendChild(btn);
+            });
+
+            document.getElementById('scenic-action-btn').classList.add('hidden');
+            document.getElementById('scenic-skip-btn').innerText = "放棄認購";
+            openModal('scenic');
+        }
+        else if (space.ownerId === p.id) {
+            const currentLevel = space.houseLevel || 0;
+            if (currentLevel < 3) {
+                const upgradePrice = Math.round(space.price * 0.5);
+                const levels = ['地契空地', '一星級民宿', '二星級會館', '頂級客莊地標'];
+                
+                document.getElementById('scenic-tile-index').innerText = `${space.id + 1} 號領地`;
+                document.getElementById('scenic-title').innerText = `${space.name} (您的領地)`;
+                document.getElementById('scenic-desc').innerText = `目前建設等級：${levels[currentLevel]}。等級越高，過路費越高！`;
+                
+                const realImgEl = document.getElementById('scenic-real-image');
+                realImgEl.src = space.img || "[https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast](https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast)";
+
+                document.getElementById('scenic-mechanic-text').innerHTML = `
+                    🛠&nbsp;升級花費：<b>$${upgradePrice}</b> (購地價之 50%)<br>
+                    升級後：<b>${levels[currentLevel + 1]}</b><br>
+                    過路費將從 $${Math.round(space.rent * (currentLevel === 0 ? 1 : (currentLevel === 1 ? 3 : 7.5)))} 增加至 <b>$${Math.round(space.rent * (currentLevel === 0 ? 3 : (currentLevel === 1 ? 7.5 : 15)))}</b>！
+                `;
+
+                const optsBox = document.getElementById('scenic-quiz-options');
+                optsBox.innerHTML = '';
+
+                const b = document.createElement('button');
+                b.className = "w-full py-4 bg-orange-500 hover:bg-orange-600 text-white font-extrabold rounded-2xl text-base shadow-md transition";
+                b.innerText = `確認支付 $${upgradePrice} 進行升級`;
+                b.onclick = () => {
+                    if (p.money >= upgradePrice) {
+                        p.money -= upgradePrice;
+                        space.houseLevel = currentLevel + 1;
+                        addLog(`🏢 ${p.name} 將 【${space.name}】 增建升級為【${levels[space.houseLevel]}】！`, "text-emerald-400");
+                        playSound('money');
+                        renderBoard();
+                        updatePlayerTokensOnBoard();
+                        renderPlayersList();
+                        closeModal('scenic');
+                    } else {
+                        showMessage("該組資金不夠進行升級增建！", "資金不足", "danger");
+                    }
+                };
+                optsBox.appendChild(b);
+
+                document.getElementById('scenic-action-btn').classList.add('hidden');
+                document.getElementById('scenic-skip-btn').innerText = "暫不增建";
+                openModal('scenic');
+            } else {
+                addLog(`✨ ${space.name} 的景點建設已達最高等級（頂級客莊地標）！`);
+            }
+        }
+        else {
+            const owner = players[space.ownerId];
+            if (!owner.isBankrupt && !owner.inJail) {
+                document.getElementById('scenic-tile-index').innerText = `${space.id + 1} 號領地`;
+                document.getElementById('scenic-title').innerText = `${space.name} (屬於 ${owner.name})`;
+                document.getElementById('scenic-desc').innerText = space.desc || '';
+                
+                const realImgEl = document.getElementById('scenic-real-image');
+                realImgEl.src = space.img || "[https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast](https://placehold.co/600x400/0ea5e9/ffffff?text=Yongan+Coast)";
+
+                let baseRent = space.rent || 0;
+                const lvl = space.houseLevel || 0;
+                if (lvl === 1) baseRent = Math.round(baseRent * 3);
+                else if (lvl === 2) baseRent = Math.round(baseRent * 7.5);
+                else if (lvl === 3) baseRent = Math.round(baseRent * 15);
+
+                document.getElementById('scenic-mechanic-text').innerHTML = `
+                    🏠 此地屬於 <b>${owner.name}</b>。<br>
+                    過路維護費：<b>$${baseRent}</b><br>
+                    🟢 <b>防禦答對者</b>：過路費<b>減半 50% ($${Math.round(baseRent * 0.5)})</b>，且獲得 <b>1.5倍原價買斷 ($${Math.round(space.price * 1.5)})</b> 的強勢併購權利！<br>
+                    🔴 <b>防禦答錯者</b>：必須全額支付 <b>$${baseRent}</b> 過路費，且失去買斷機會！
+                `;
+
+                const quiz = space.quiz || quizBank[Math.floor(Math.random() * quizBank.length)];
+                document.getElementById('scenic-quiz-question').innerText = quiz.q;
+
+                const optsBox = document.getElementById('scenic-quiz-options');
+                optsBox.innerHTML = '';
+
+                const origOpts = [...quiz.o];
+                const correctText = origOpts[quiz.a];
+                const shuffledOpts = [...origOpts].sort(() => Math.random() - 0.5);
+                const targetCorrectIndex = shuffledOpts.indexOf(correctText);
+
+                shuffledOpts.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "w-full text-left p-4 rounded-2xl border-2 border-slate-300 hover:bg-teal-50 font-black text-sm md:text-base text-slate-800 transition active:scale-[0.98] shadow-sm";
+                    btn.innerHTML = `<b>${String.fromCharCode(65 + idx)}.</b> ${opt}`;
+                    btn.onclick = () => {
+                        if (idx === targetCorrectIndex) {
+                            const halvedRent = Math.round(baseRent * 0.5);
+                            showMessage(`答對防禦題！過路費減半為 $${halvedRent}，且解鎖強勢併購權！`, "答對了！", "success", () => {
+                                payRentAndShowTakeover(p, owner, space, halvedRent, true);
+                            });
+                        } else {
+                            showMessage(`答錯防禦題！必須全額支付過路費 $${baseRent}。`, "答錯了", "danger", () => {
+                                payRentAndShowTakeover(p, owner, space, baseRent, false);
+                            });
+                        }
+                    };
+                    optsBox.appendChild(btn);
+                });
+
+                document.getElementById('scenic-action-btn').classList.add('hidden');
+                document.getElementById('scenic-skip-btn').innerText = "離開景點";
+                openModal('scenic');
+            }
+        }
+    }
+
+    // STREAMING_CHUNK: Setting up the Buyout Action rendering...
+    function showScenicBuyoutAction(p, space, finalPrice, correct) {
+        document.getElementById('scenic-mechanic-text').innerHTML = `
+            挑戰結果：${correct ? '<span class="text-emerald-600 font-black">挑戰成功！獲得 7 折特惠</span>' : '<span class="text-rose-600 font-black">挑戰失敗！必須以 1.3 倍價認購</span>'}<br>
+            最終需支付認購金額：<b class="text-xl text-emerald-600">$${finalPrice}</b>
+        `;
+        document.getElementById('scenic-quiz-options').innerHTML = ''; 
+
+        const actBtn = document.getElementById('scenic-action-btn');
+        actBtn.classList.remove('hidden');
+        actBtn.innerText = `確認支付 $${finalPrice} 認購地契`;
+        actBtn.onclick = () => {
+            if (p.money >= finalPrice) {
+                p.money -= finalPrice;
+                space.ownerId = p.id;
+                space.houseLevel = 0;
+                addLog(`🏠 ${p.name} 置產認購了【${space.name}】！`, "text-emerald-400 font-bold");
+                playSound('money');
+                renderBoard();
+                updatePlayerTokensOnBoard();
+                renderPlayersList();
+                closeModal('scenic');
+            } else {
+                showMessage("該組資金不足以支付這筆金額！", "認購失敗", "danger");
+            }
+        };
+    }
+
+    function payRentAndShowTakeover(p, owner, space, rentAmount, canTakeover) {
+        addLog(`💸 支付過路費：${p.name} 支付 $${rentAmount} 給 ${owner.name}。`);
+        if (p.money >= rentAmount) {
+            p.money -= rentAmount;
+            owner.money += rentAmount;
+            playSound('money');
+            renderPlayersList();
+        } else {
+            const rest = p.money;
+            p.money -= rentAmount;
+            owner.money += Math.max(0, rest);
+            handleBankruptcy(p, owner);
+            closeModal('scenic');
+            return;
+        }
+
+        if (canTakeover && !p.isBankrupt) {
+            const takeoverPrice = Math.round(space.price * 1.5);
+            document.getElementById('scenic-mechanic-text').innerHTML = `
+                💰 過路費支付成功！<br>
+                您現在有機會以 <b>1.5 倍高價 ($${takeoverPrice})</b> 進行【強勢併購買斷】！<br>
+                買斷後，這片土地與其星等將歸您所有！
+            `;
+            document.getElementById('scenic-quiz-options').innerHTML = '';
+
+            const actBtn = document.getElementById('scenic-action-btn');
+            actBtn.classList.remove('hidden');
+            actBtn.innerText = `確認強勢併購 (支付 $${takeoverPrice})`;
+            actBtn.onclick = () => {
+                if (p.money >= takeoverPrice) {
+                    p.money -= takeoverPrice;
+                    space.ownerId = p.id; 
+                    addLog(`🔥 強勢買斷！${p.name} 以 1.5 倍高價 $${takeoverPrice} 強制移轉了 ${owner.name} 的 【${space.name}】！`, "text-amber-500 font-extrabold");
+                    playSound('money');
+                    renderBoard();
+                    updatePlayerTokensOnBoard();
+                    renderPlayersList();
+                    closeModal('scenic');
+                } else {
+                    showMessage("該組餘額不夠進行強勢買斷！", "餘額不足", "danger");
+                }
+            };
+
+            const skipBtn = document.getElementById('scenic-skip-btn');
+            skipBtn.innerText = "放棄併購離開";
+        } else {
+            closeModal('scenic');
+        }
+    }
+
+    // STREAMING_CHUNK: Setting up chance cards and system triggers...
+    function drawCard(type, p) {
+        let list = [];
+        let typeTitle = "";
+        let symbol = "";
+        let panelClass = "";
+
+        if (type === 'chance') {
+            list = chanceCards;
+            typeTitle = "機會挑戰卡";
+            symbol = "?";
+            panelClass = "rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center text-white bg-gradient-to-br from-amber-500 to-orange-600 transform scale-95 transition-all duration-200 border-4 border-amber-300";
+        } else if (type === 'fate') {
+            list = fateCards;
+            typeTitle = "期望值命運卡";
+            symbol = "!";
+            panelClass = "rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center text-white bg-gradient-to-br from-teal-600 to-cyan-800 transform scale-95 transition-all duration-200 border-4 border-teal-400";
+        } else if (type === 'bomb') {
+            list = bombCards;
+            typeTitle = "永安炸彈卡";
+            symbol = "💣";
+            panelClass = "rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center text-white bg-gradient-to-br from-rose-600 to-red-800 transform scale-95 transition-all duration-200 border-4 border-rose-400";
+        } else if (type === 'status') {
+            list = statusCards;
+            typeTitle = "永安狀況卡";
+            symbol = "🌀";
+            panelClass = "rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center text-white bg-gradient-to-br from-emerald-600 to-teal-800 transform scale-95 transition-all duration-200 border-4 border-emerald-400";
+        }
+
+        if (!list || list.length === 0) {
+            addLog(`⚠️ 沒有可用的卡片，已自動略過。`);
+            return;
+        }
+
+        const card = list[Math.floor(Math.random() * list.length)];
+        
+        document.getElementById('card-type-title').innerText = typeTitle;
+        document.getElementById('card-big-symbol').innerText = symbol;
+        document.getElementById('card-theme-bg-panel').className = panelClass;
+        document.getElementById('card-body-text').innerText = card.text;
+
+        activeCardPayload = { card, player: p, type };
+        openModal('card');
+    }
+
+    function applyCardAction() {
+        if (!activeCardPayload) return;
+        const { card, player, type } = activeCardPayload;
+
+        addLog(`🃏 卡牌事件 [${type}]：${card.text}`, "text-slate-400 italic");
+
+        if (card.isGlobalTax) {
+            players.forEach(p => {
+                if (!p.isBankrupt) {
+                    p.money = Math.max(0, p.money + card.value);
+                }
+            });
+            playSound('jail');
+            addLog(`📢 突發全體效應：所有存活小組資產均變更 $${card.value} 元。`);
+        } else if (card.value) {
+            player.money += card.value;
+            if (player.money < 0) {
+                handleBankruptcy(player, null);
+            } else {
+                playSound('money');
+            }
+        } else if (card.isJailFree) {
+            player.getOutOfJailCardCount++;
+            playSound('success');
+        }
+
+        renderPlayersList();
+        closeModal('card');
+        activeCardPayload = null;
+    }
+
+    function deductTax(p, amt) {
+        addLog(`💸 節能維護稅款！${p.name} 扣除經費 $${amt}。`, "text-rose-400");
+        if (p.money >= amt) {
+            p.money -= amt;
+            playSound('money');
+        } else {
+            p.money -= amt;
+            handleBankruptcy(p, null);
+        }
+        renderPlayersList();
+    }
+
+    function sendPlayerToJail(p) {
+        p.position = 14; 
+        p.inJail = true;
+        addLog(`🚨 巡查通報！${p.name} 因為機率問題觀念不熟，被扭送至【數學留堂輔導班】補課！`, "text-red-500 font-bold");
+        playSound('jail');
+        updatePlayerTokensOnBoard();
+        isDiceRolledThisTurn = true;
+        updateTurnDisplay();
+    }
+
+    // STREAMING_CHUNK: Special Quiz trivia trigger...
+    function triggerSpecialQuiz(p) {
+        const quiz = quizBank[Math.floor(Math.random() * quizBank.length)];
+        document.getElementById('scenic-tile-index').innerText = `特別答題挑戰`;
+        document.getElementById('scenic-title').innerText = `🧠 永安機率智多星挑戰`;
+        document.getElementById('scenic-desc').innerText = `算對這道機率問題，即可獲頒大數獎學金 $1,500 元！算錯需扣除損耗教材費 $800 元。`;
+        
+        const realImgEl = document.getElementById('scenic-real-image');
+        realImgEl.src = "[https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80](https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80)"; 
+
+        document.getElementById('scenic-mechanic-text').innerHTML = `請各組精算後在下方點選正確的答案：`;
+
+        const optsBox = document.getElementById('scenic-quiz-options');
+        optsBox.innerHTML = '';
+
+        const origOpts = [...quiz.o];
+        const correctText = origOpts[quiz.a];
+        const shuffledOpts = [...origOpts].sort(() => Math.random() - 0.5);
+        const targetCorrectIndex = shuffledOpts.indexOf(correctText);
+
+        shuffledOpts.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = "w-full text-left p-4 rounded-2xl border-2 border-slate-300 hover:bg-teal-50 font-black text-sm md:text-base text-slate-800 transition active:scale-[0.98] shadow-sm";
+            btn.innerHTML = `<b>${String.fromCharCode(65 + idx)}.</b> ${opt}`;
+            btn.onclick = () => {
+                closeModal('scenic');
+                if (idx === targetCorrectIndex) {
+                    p.money += 1500;
+                    showMessage("答對了！恭喜獲頒大數獎學金 $1,500 元！", "太棒了", "success");
+                    addLog(`🏆 ${p.name} 答對特別機率挑戰，獲得獎學金 $1,500 元！`, "text-emerald-400 font-bold");
+                } else {
+                    p.money = Math.max(0, p.money - 800);
+                    showMessage(`答錯了！正確解答為：${correctText}。扣除教材損耗費 $800 元。`, "再接再厲", "danger");
+                    addLog(`😢 ${p.name} 特別機率答錯，扣除教材耗損費 $800 元。`, "text-rose-400");
+                    if (p.money <= 0) {
+                        handleBankruptcy(p, null);
+                    }
+                }
+                renderPlayersList();
+            };
+            optsBox.appendChild(btn);
+        });
+
+        document.getElementById('scenic-action-btn').classList.add('hidden');
+        document.getElementById('scenic-skip-btn').innerText = "跳過挑戰";
+        openModal('scenic');
+    }
+
+    // STREAMING_CHUNK: Player bankruptcy and gameplay ending triggers...
+    function handleBankruptcy(p, creditor) {
+        p.isBankrupt = true;
+        p.money = 0;
+        
+        spaces.forEach(s => {
+            if (s.ownerId === p.id) {
+                if (creditor) {
+                    s.ownerId = creditor.id; 
+                    s.houseLevel = Math.max(0, (s.houseLevel || 1) - 1);
+                } else {
+                    delete s.ownerId;
+                    delete s.houseLevel;
+                }
+            }
+        });
+
+        if (creditor) {
+            addLog(`💀 破產退場：${p.name} 資金扣盡宣告破產！名下產權被迫轉讓過戶給債權組別 ${creditor.name}！`, "text-red-500 font-black");
+        } else {
+            addLog(`💀 破產退場：${p.name} 稅收負債宣告破產，地產回歸充公！`, "text-red-500 font-black");
+        }
+
+        renderBoard();
+        updatePlayerTokensOnBoard();
+        renderPlayersList();
+    }
+
+    function switchEditorTab(tab) {
+        currentEditorTab = tab;
+        playSound('click');
+        
+        const tabs = ['quiz', 'chance', 'fate', 'bomb', 'status', 'spaces'];
+        tabs.forEach(t => {
+            const btn = document.getElementById(`tab-${t}`);
+            if (t === tab) {
+                btn.className = "px-4 py-2 border-b-2 border-teal-600 text-teal-600 font-black";
+            } else {
+                btn.className = "px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-bold";
+            }
+        });
+
+        renderEditorForm();
+        renderEditorList();
+    }
+
+    // STREAMING_CHUNK: Backstage dynamic layout forms builder...
+    function renderEditorForm() {
+        const formBox = document.getElementById('editor-form-box');
+        const listSection = document.getElementById('editor-list-section');
+        
+        if (currentEditorTab === 'spaces') {
+            listSection.style.display = 'none'; 
+            
+            let optionsHtml = '';
+            spaces.forEach((s) => {
+                optionsHtml += `<option value="${s.id}">${s.id + 1} 號格：【${s.name}】 (${translateType(s.type)})</option>`;
+            });
+
+            formBox.innerHTML = `
+                <div class="flex items-center justify-between mb-3 border-b pb-2">
+                    <h4 class="font-black text-slate-800 text-sm">🗺&nbsp;編輯地圖格特製數據與考題</h4>
+                    <div class="flex items-center space-x-2">
+                        <span class="font-black text-slate-600 text-xs">選擇目標格子:</span>
+                        <select id="space-editor-selector" onchange="loadSpaceEditorValues()" class="p-1 border rounded bg-white font-bold text-xs">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div class="space-y-2 border-r pr-2">
+                        <div>
+                            <label class="block font-black text-slate-700 mb-0.5">景點名稱 / 卡牌名稱</label>
+                            <input type="text" id="space-edit-name" class="w-full p-2 border rounded font-black text-slate-800">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-black text-slate-700 mb-0.5">景點原價 ($)</label>
+                                <input type="number" id="space-edit-price" class="w-full p-2 border rounded text-emerald-600 font-bold">
+                            </div>
+                            <div>
+                                <label class="block font-black text-slate-700 mb-0.5">基礎過路租金 ($)</label>
+                                <input type="number" id="space-edit-rent" class="w-full p-2 border rounded text-rose-500 font-bold">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-black text-slate-700 mb-0.5">景點真實圖片連結 (URL)</label>
+                            <input type="text" id="space-edit-img" class="w-full p-2 border rounded font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-black text-slate-700 mb-0.5">景點深度文化導覽簡介</label>
+                            <textarea id="space-edit-desc" rows="3" class="w-full p-2 border rounded leading-relaxed"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="bg-teal-50/50 p-2 rounded-xl border border-dashed border-teal-200">
+                            <span class="text-teal-800 font-black block mb-1">🧠 景點特製考題 (非必填，若留空則使用系統隨機機率題)</span>
+                            <div class="space-y-1.5">
+                                <input type="text" id="space-edit-q" placeholder="請輸入本景點專屬機率題目..." class="w-full p-2 border rounded font-bold">
+                                <div class="grid grid-cols-2 gap-1">
+                                    <input type="text" id="space-edit-o0" placeholder="正確答案 (A)" class="p-1.5 border border-teal-200 bg-teal-50 rounded">
+                                    <input type="text" id="space-edit-o1" placeholder="干擾選項 (B)" class="p-1.5 border rounded">
+                                    <input type="text" id="space-edit-o2" placeholder="干擾選項 (C)" class="p-1.5 border rounded">
+                                    <input type="text" id="space-edit-o3" placeholder="干擾選項 (D)" class="p-1.5 border rounded">
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="saveCurrentSpaceConfig()" class="w-full py-3 mt-2 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold rounded-xl shadow transition">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> 儲存此地圖格設定
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            loadSpaceEditorValues();
+            return;
+        }
+
+        listSection.style.display = 'block';
+
+        if (currentEditorTab === 'quiz') {
+            formBox.innerHTML = `
+                <h4 class="font-black text-slate-700 mb-2">➕ 新增機率挑戰考題</h4>
+                <div class="space-y-3 text-xs">
+                    <input type="text" id="new-item-q" placeholder="問題題目..." class="w-full p-2.5 rounded-lg border border-slate-200">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="new-item-o0" placeholder="正確答案 (A)" class="p-2 border border-teal-300 bg-teal-50 rounded-lg font-bold">
+                        <input type="text" id="new-item-o1" placeholder="錯誤干擾項 (B)" class="p-2 border border-slate-200 rounded-lg">
+                        <input type="text" id="new-item-o2" placeholder="錯誤干擾項 (C)" class="p-2 border border-slate-200 rounded-lg">
+                        <input type="text" id="new-item-o3" placeholder="錯誤干擾項 (D)" class="p-2 border border-slate-200 rounded-lg">
+                    </div>
+                    <button onclick="createNewItem()" class="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white font-black rounded-lg shadow transition">新增機率問題</button>
+                </div>
+            `;
+        } else {
+            let textPlaceholder = "卡牌事件內容描述...";
+            let valuePlaceholder = "資產變更金額";
+            let extraCheckbox = "";
+
+            if (currentEditorTab === 'chance') {
+                textPlaceholder = "機會卡描述...";
+                extraCheckbox = `
+                    <label class="flex items-center space-x-2 font-bold text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="new-item-jailfree" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+                        <span>此卡為「免輔導通行證」</span>
+                    </label>
+                `;
+            } else if (currentEditorTab === 'status') {
+                textPlaceholder = "狀況卡描述...";
+                extraCheckbox = `
+                    <label class="flex items-center space-x-2 font-bold text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="new-item-globaltax" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+                        <span>此狀況為「全體玩家均要扣/加錢」</span>
+                    </label>
+                `;
+            }
+
+            formBox.innerHTML = `
+                <h4 class="font-black text-slate-700 mb-2">➕ 新增客製化卡牌內容</h4>
+                <div class="space-y-3 text-xs">
+                    <input type="text" id="new-item-text" placeholder="${textPlaceholder}" class="w-full p-2.5 rounded-lg border border-slate-200">
+                    <div class="flex items-center space-x-3">
+                        <input type="number" id="new-item-value" placeholder="${valuePlaceholder}" class="flex-grow p-2.5 border border-slate-200 rounded-lg">
+                        ${extraCheckbox}
+                    </div>
+                    <button onclick="createNewItem()" class="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white font-black rounded-lg shadow transition">新增卡牌</button>
+                </div>
+            `;
+        }
+    }
+
+    function translateType(t) {
+        switch(t) {
+            case 'property': return '一般景點地產';
+            case 'utility': return '大眾運輸/基礎設施';
+            case 'special': return '特殊格';
+            case 'chance': return '機會卡格';
+            case 'fate': return '命運卡格';
+            case 'bomb': return '炸彈卡格';
+            case 'status': return '狀況卡格';
+            case 'gotojail': return '移送輔導格';
+            case 'jail': return '輔導班';
+            case 'goal': return '終點目標';
+            default: return '其他格';
+        }
+    }
+
+    // STREAMING_CHUNK: Loading space editor parameters...
+    function loadSpaceEditorValues() {
+        const selector = document.getElementById('space-editor-selector');
+        if (!selector) return;
+        const spaceId = parseInt(selector.value);
+        const space = spaces.find(s => s.id === spaceId);
+        if (!space) return;
+
+        document.getElementById('space-edit-name').value = space.name || '';
+        document.getElementById('space-edit-price').value = space.price || 0;
+        document.getElementById('space-edit-rent').value = space.rent || 0;
+        document.getElementById('space-edit-img').value = space.img || '';
+        document.getElementById('space-edit-desc').value = space.desc || '';
+
+        if (space.quiz) {
+            document.getElementById('space-edit-q').value = space.quiz.q || '';
+            document.getElementById('space-edit-o0').value = space.quiz.o[0] || '';
+            document.getElementById('space-edit-o1').value = space.quiz.o[1] || '';
+            document.getElementById('space-edit-o2').value = space.quiz.o[2] || '';
+            document.getElementById('space-edit-o3').value = space.quiz.o[3] || '';
+        } else {
+            document.getElementById('space-edit-q').value = '';
+            document.getElementById('space-edit-o0').value = '';
+            document.getElementById('space-edit-o1').value = '';
+            document.getElementById('space-edit-o2').value = '';
+            document.getElementById('space-edit-o3').value = '';
+        }
+    }
+
+    function saveCurrentSpaceConfig() {
+        const selector = document.getElementById('space-editor-selector');
+        if (!selector) return;
+        const spaceId = parseInt(selector.value);
+        const space = spaces.find(s => s.id === spaceId);
+        if (!space) return;
+
+        const name = document.getElementById('space-edit-name').value.trim();
+        const price = parseInt(document.getElementById('space-edit-price').value) || 0;
+        const rent = parseInt(document.getElementById('space-edit-rent').value) || 0;
+        const img = document.getElementById('space-edit-img').value.trim();
+        const desc = document.getElementById('space-edit-desc').value.trim();
+
+        if (!name) {
+            showMessage("請輸入景點/地圖格名稱！", "欄位空白", "danger");
+            return;
+        }
+
+        space.name = name;
+        space.price = price;
+        space.rent = rent;
+        space.img = img;
+        space.desc = desc;
+
+        const q = document.getElementById('space-edit-q').value.trim();
+        const o0 = document.getElementById('space-edit-o0').value.trim();
+        const o1 = document.getElementById('space-edit-o1').value.trim();
+        const o2 = document.getElementById('space-edit-o2').value.trim();
+        const o3 = document.getElementById('space-edit-o3').value.trim();
+
+        if (q && o0 && o1 && o2 && o3) {
+            space.quiz = {
+                q: q,
+                o: [o0, o1, o2, o3],
+                a: 0 
+            };
+        } else {
+            delete space.quiz; 
+        }
+
+        const option = selector.querySelector(`option[value="${spaceId}"]`);
+        if (option) {
+            option.textContent = `${space.id + 1} 號格：【${space.name}】 (${translateType(space.type)})`;
+        }
+
+        renderBoard();
+        updatePlayerTokensOnBoard();
+        renderPlayersList();
+        syncAllDataToTextarea();
+
+        playSound('success');
+        showMessage(`地圖格【${space.name}】的設定已更新完成並成功應用！`, "設定儲存成功", "success");
+    }
+
+    // STREAMING_CHUNK: Fetching custom lists from arrays...
+    function renderEditorList() {
+        const listEl = document.getElementById('items-list');
+        const totalCountEl = document.getElementById('total-items-count');
+        listEl.innerHTML = '';
+
+        let dataSrc = [];
+        if (currentEditorTab === 'quiz') dataSrc = quizBank;
+        else if (currentEditorTab === 'chance') dataSrc = chanceCards;
+        else if (currentEditorTab === 'fate') dataSrc = fateCards;
+        else if (currentEditorTab === 'bomb') dataSrc = bombCards;
+        else if (currentEditorTab === 'status') dataSrc = statusCards;
+
+        totalCountEl.innerText = dataSrc.length;
+
+        dataSrc.forEach((item, idx) => {
+            const row = document.createElement('div');
+            row.className = "p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex justify-between items-center text-xs";
+            
+            let detailsText = "";
+            if (currentEditorTab === 'quiz') {
+                detailsText = `<span class="block font-black text-slate-800">${idx+1}. ${item.q}</span>
+                               <span class="text-[10px] text-teal-600 font-bold">正解(A): ${item.o[item.a]}</span>`;
+            } else {
+                let effect = "";
+                if (item.value) effect += ` [金額 $${item.value}]`;
+                if (item.isJailFree) effect += ` [出獄卡]`;
+                if (item.isGlobalTax) effect += ` [全體生效]`;
+                detailsText = `<span class="block font-black text-slate-700">${idx+1}. ${item.text}</span>
+                               <span class="text-[10px] text-emerald-600 font-bold">${effect || '[純文字狀況展示]'}</span>`;
+            }
+
+            row.innerHTML = `
+                <div class="flex-grow pr-1.5">${detailsText}</div>
+                <button onclick="deleteItem(${idx})" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash-can"></i></button>
+            `;
+            listEl.appendChild(row);
+        });
+    }
+
+    // STREAMING_CHUNK: Setting up item creation logic...
+    function createNewItem() {
+        if (currentEditorTab === 'quiz') {
+            const q = document.getElementById('new-item-q').value.trim();
+            const o0 = document.getElementById('new-item-o0').value.trim();
+            const o1 = document.getElementById('new-item-o1').value.trim();
+            const o2 = document.getElementById('new-item-o2').value.trim();
+            const o3 = document.getElementById('new-item-o3').value.trim();
+
+            if (!q || !o0 || !o1 || !o2 || !o3) {
+                showMessage("請填寫完整的題目與選項！第一選項預設為正確答案。", "欄位缺漏", "danger");
+                return;
+            }
+            quizBank.push({ q, o: [o0, o1, o2, o3], a: 0 });
+        } else {
+            const text = document.getElementById('new-item-text').value.trim();
+            const valInput = document.getElementById('new-item-value');
+            const val = valInput ? (parseInt(valInput.value) || 0) : 0;
+
+            if (!text) {
+                showMessage("請輸入卡牌卡面描述文字！", "欄位缺漏", "danger");
+                return;
+            }
+
+            const cardObj = { text };
+            if (val !== 0) cardObj.value = val;
+
+            if (currentEditorTab === 'chance') {
+                const chk = document.getElementById('new-item-jailfree');
+                if (chk && chk.checked) cardObj.isJailFree = true;
+                chanceCards.push(cardObj);
+            } else if (currentEditorTab === 'fate') {
+                fateCards.push(cardObj);
+            } else if (currentEditorTab === 'bomb') {
+                bombCards.push(cardObj);
+            } else if (currentEditorTab === 'status') {
+                const chk = document.getElementById('new-item-globaltax');
+                if (chk && chk.checked) cardObj.isGlobalTax = true;
+                statusCards.push(cardObj);
+            }
+        }
+
+        renderEditorList();
+        playSound('success');
+        syncAllDataToTextarea();
+    }
+
+    function deleteItem(idx) {
+        let dataSrc = [];
+        if (currentEditorTab === 'quiz') dataSrc = quizBank;
+        else if (currentEditorTab === 'chance') dataSrc = chanceCards;
+        else if (currentEditorTab === 'fate') dataSrc = fateCards;
+        else if (currentEditorTab === 'bomb') dataSrc = bombCards;
+        else if (currentEditorTab === 'status') dataSrc = statusCards;
+
+        if (dataSrc.length <= 1) {
+            showMessage("此類別必須保留至少一筆卡牌資訊！", "限制刪除", "danger");
+            return;
+        }
+
+        dataSrc.splice(idx, 1);
+        renderEditorList();
+        playSound('click');
+        syncAllDataToTextarea();
+    }
+
+    // STREAMING_CHUNK: JSON import/export helpers...
+    function exportAllData() {
+        try {
+            const fullPkg = {
+                quizBank,
+                chanceCards,
+                fateCards,
+                bombCards,
+                statusCards,
+                spaces 
+            };
+            jsonAllIO.value = JSON.stringify(fullPkg, null, 2);
+            addLog("📋 卡牌、題庫與地圖格自訂完整大資料套組已成功生成！");
+            playSound('success');
+            jsonAllIO.select();
+            document.execCommand('copy');
+            showMessage("完整卡牌與地圖自訂資料已成功複製至您的剪貼簿！", "備份成功", "success");
+        } catch (e) { showMessage("資料套裝生成失敗", "出錯了", "danger"); }
+    }
+
+    function importAllData() {
+        try {
+            const raw = jsonAllIO.value.trim();
+            if (!raw) return;
+            const pkg = JSON.parse(raw);
+            if (pkg.quizBank && pkg.chanceCards && pkg.fateCards) {
+                quizBank = pkg.quizBank;
+                chanceCards = pkg.chanceCards;
+                fateCards = pkg.fateCards;
+                if (pkg.bombCards) bombCards = pkg.bombCards;
+                if (pkg.statusCards) statusCards = pkg.statusCards;
+
+                if (pkg.spaces && Array.isArray(pkg.spaces)) {
+                    pkg.spaces.forEach((importedSpace, idx) => {
+                        if (spaces[idx]) {
+                            spaces[idx].name = importedSpace.name;
+                            spaces[idx].price = importedSpace.price;
+                            spaces[idx].rent = importedSpace.rent;
+                            spaces[idx].img = importedSpace.img;
+                            spaces[idx].desc = importedSpace.desc;
+                            if (importedSpace.quiz) {
+                                spaces[idx].quiz = importedSpace.quiz;
+                            } else {
+                                delete spaces[idx].quiz;
+                            }
+                        }
+                    });
+                }
+
+                switchEditorTab(currentEditorTab);
+                renderBoard();
+                updatePlayerTokensOnBoard();
+                renderPlayersList();
+
+                addLog(`📥 完整客製化資料完美套用！共載入 ${quizBank.length} 道通用問題與客製地圖！`, "text-emerald-400 font-bold");
+                showMessage("已成功載入您的客製化海岸大富翁套組！", "匯入完成", "success");
+            } else {
+                showMessage("格式不符！請貼上永安機率大富翁的專屬備份 JSON 格式。", "格式錯誤", "danger");
+            }
+        } catch (e) { showMessage("JSON 解析失敗，請確認標點符號與大括弧格式！", "出錯了", "danger"); }
+    }
+
+    function syncAllDataToTextarea() {
+        const fullPkg = {
+            quizBank,
+            chanceCards,
+            fateCards,
+            bombCards,
+            statusCards,
+            spaces
+        };
+        jsonAllIO.value = JSON.stringify(fullPkg, null, 2);
+    }
+
+    switchEditorTab('quiz');
+    syncAllDataToTextarea();
+
+    // STREAMING_CHUNK: Setting up final leaderboard calculation...
+    function gameOver(winner) {
+        addLog(`🏆 永安機率之旅結束！大富翁最終組別贏家誕生！`, "text-teal-500 font-extrabold text-sm");
+        
+        const winnerText = document.getElementById('winner-text');
+        winnerText.innerHTML = `🎉 恭喜 <span style="color: ${winner.color}">${winner.emoji} ${winner.name}</span> 成功取得燈塔衝線特等勝利！`;
+
+        const rankBox = document.getElementById('winner-ranking-list');
+        rankBox.innerHTML = '';
+
+        const rank = players.map(p => {
+            const landsVal = spaces.filter(s => s.ownerId === p.id).reduce((sum, s) => sum + s.price, 0);
+            return {
+                name: p.name,
+                emoji: p.emoji,
+                totalVal: p.isBankrupt ? 0 : (p.money + landsVal),
+                isBankrupt: p.isBankrupt
+            };
+        }).sort((a, b) => b.totalVal - a.totalVal);
+
+        rank.forEach((p, idx) => {
+            const r = document.createElement('div');
+            r.className = "flex justify-between p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 font-black text-sm md:text-base";
+            r.innerHTML = `
+                <span>第 ${idx + 1} 名: ${p.emoji} ${p.name}</span>
+                <span class="text-emerald-600">${p.isBankrupt ? '💀 已破產' : `$${p.totalVal.toLocaleString()}`}</span>
+            `;
+            rankBox.appendChild(r);
+        });
+
+        openModal('winner');
+    }
+
+    // STREAMING_CHUNK: Image Cropper integration...
+    window.addEventListener('DOMContentLoaded', () => {
+        const cachedBanner = localStorage.getItem('yongan_custom_banner');
+        if (cachedBanner) {
+            document.getElementById('main-banner-img').src = cachedBanner;
+            document.getElementById('svg-banner-fallback').classList.add('hidden');
+            document.getElementById('main-banner-img').classList.remove('hidden');
+        } else {
+            document.getElementById('main-banner-img').src = '[https://i.ibb.co/39XP0x5T/3-page-0001.jpg](https://i.ibb.co/39XP0x5T/3-page-0001.jpg)';
+        }
+    });
+
+    let cropper = null;
+
+    function uploadLocalBanner(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                const cropperImg = document.getElementById('cropper-image');
+                cropperImg.src = dataUrl;
+                
+                openModal('crop');
+                
+                // 若之前已有 Cropper 實例則先銷毀
+                if (cropper) {
+                    cropper.destroy();
+                    cropper = null;
+                }
+                
+                // 延遲等待 Modal 動畫加載完成後初始化 Cropper.js
+                setTimeout(() => {
+                    cropper = new Cropper(cropperImg, {
+                        aspectRatio: NaN, // Logo 裁切推薦使用自由比例
+                        viewMode: 1,
+                        dragMode: 'move',
+                        autoCropArea: 0.9,
+                        restore: false,
+                        responsive: true,
+                        checkOrientation: false
+                    });
+                }, 250);
+            };
+            reader.readAsDataURL(file);
+            // 重置 value 確保重複選取同張圖時仍能觸發事件
+            event.target.value = '';
+        }
+    }
+
+    // 綁定裁切工具按鈕動作
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        if (cropper) cropper.zoom(0.1);
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        if (cropper) cropper.zoom(-0.1);
+    });
+    document.getElementById('btn-rotate-left').addEventListener('click', () => {
+        if (cropper) cropper.rotate(-90);
+    });
+    document.getElementById('btn-rotate-right').addEventListener('click', () => {
+        if (cropper) cropper.rotate(90);
+    });
+    document.getElementById('crop-aspect-ratio').addEventListener('change', function() {
+        if (cropper) {
+            const ratio = parseFloat(this.value);
+            cropper.setAspectRatio(isNaN(ratio) ? NaN : ratio);
+        }
+    });
+
+    document.getElementById('btn-crop-confirm').addEventListener('click', () => {
+        if (!cropper) return;
+        
+        // 擷取裁切完的畫布，限制最大寬度為 1200px 節省瀏覽器快取儲存空間
+        const canvas = cropper.getCroppedCanvas({
+            width: 1200,
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high'
+        });
+
+        // 將結果轉換為 JPEG Base64
+        const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        
+        // 更新畫面上主 Logo
+        const bannerImg = document.getElementById('main-banner-img');
+        bannerImg.src = croppedDataUrl;
+        bannerImg.classList.remove('hidden');
+        document.getElementById('svg-banner-fallback').classList.add('hidden');
+
+        // 快取到本地儲存區，使重新整理依然有效
+        try {
+            localStorage.setItem('yongan_custom_banner', croppedDataUrl);
+        } catch (err) {
+            console.warn("自訂 Logo 快取大小受限，但本輪瀏覽器執行已完美生效。");
+        }
+
+        closeModal('crop');
+        playSound('success');
+        addLog("🎨 頂部自訂 Logo 裁切與大小比例調整完畢，已成功應用！", "text-teal-400 font-bold");
+    });
+</script>
